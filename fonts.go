@@ -2,13 +2,16 @@ package oksvg
 
 import (
 	"encoding/xml"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
 
 	"github.com/srwiley/rasterx"
 	"golang.org/x/image/math/fixed"
-	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/htmlindex"
+	"golang.org/x/text/transform"
 )
 
 type (
@@ -47,21 +50,36 @@ type (
 	}
 )
 
-// func SetInt16(id string, attr []xml.Attr, t *int16) (e error) {
-// 	i, err := strconv.Atoi(GetAttr(id, attr))
-// 	if err != nil {
-// 		return err
-// 	}
-// 	*t = int16(i)
-// 	return
-// }
+// These next 3 functions were copied from charset.go
+// Because using the golang.org/x/net package keeps
+// getting flagged as a security risk.
+type htmlEncoding struct{ encoding.Encoding }
 
-//}
+func Lookup(label string) (e encoding.Encoding, name string) {
+	e, err := htmlindex.Get(label)
+	if err != nil {
+		return nil, ""
+	}
+	name, _ = htmlindex.Name(e)
+	return &htmlEncoding{e}, name
+}
+
+// NewReaderLabel returns a reader that converts from the specified charset to
+// UTF-8. It uses Lookup to find the encoding that corresponds to label, and
+// returns an error if Lookup returns nil. It is suitable for use as
+// encoding/xml.Decoder's CharsetReader function.
+func NewReaderLabel(label string, input io.Reader) (io.Reader, error) {
+	e, _ := Lookup(label)
+	if e == nil {
+		return nil, fmt.Errorf("unsupported charset: %q", label)
+	}
+	return transform.NewReader(input, e.NewDecoder()), nil
+}
 
 // ParseTTX
 func ParseTTX(stream io.Reader) (ttx Ttx, err error) {
 	decoder := xml.NewDecoder(stream)
-	decoder.CharsetReader = charset.NewReaderLabel
+	decoder.CharsetReader = NewReaderLabel
 	// These are the parser states used by this state-based design pattern parser
 	const (
 		inNothing = byte(iota)

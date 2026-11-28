@@ -18,7 +18,6 @@ import (
 
 	"github.com/srwiley/rasterx"
 	"golang.org/x/image/colornames"
-	"golang.org/x/net/html/charset"
 )
 
 // ReadIconStream reads the Icon from the given io.Reader.
@@ -51,7 +50,7 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 		cursor.ErrorMode = errMode[0]
 	}
 	decoder := xml.NewDecoder(stream)
-	decoder.CharsetReader = charset.NewReaderLabel
+	decoder.CharsetReader = NewReaderLabel
 	for {
 		t, err := decoder.Token()
 		if err != nil {

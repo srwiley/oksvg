@@ -15,7 +15,6 @@ import (
 
 	. "github.com/srwiley/oksvg"
 	. "github.com/srwiley/rasterx"
-	//"github.com/srwiley/go/scanFT"
 )
 
 const testArco = `M150,350 l 50,-55
