@@ -37,8 +37,8 @@ func BenchmarkLandscapeIcons(b *testing.B) {
 		//	scannerFT = NewScannerFT(w, h, painter)
 		//	raster    = NewDasher(w, h, scannerFT)
 	)
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		for _, ic := range beachIcons {
 			ic.Draw(raster, 1.0)
 		}
@@ -73,8 +73,8 @@ func BenchmarkSportsIcons(b *testing.B) {
 		//	scannerFT2 = NewScannerFT(w2, h2, painter2)
 		//	raster2    = NewDasher(w2, h2, scannerFT2)
 	)
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		for _, ic := range sportsIcons {
 			ic.Draw(raster2, 1.0)
 		}
