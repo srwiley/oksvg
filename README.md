@@ -29,7 +29,6 @@ Licensed by [Creative Commons 3.0](http://creativecommons.org/licenses/by/3.0/) 
 ### Non-standard library dependencies
 oksvg requires the following imports which are not included in the go standard library:
 
-* golang.org/x/net/html/charset
 * golang.org/x/image/colornames
 * golang.org/x/image/math/fixed
 

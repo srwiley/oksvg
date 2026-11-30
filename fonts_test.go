@@ -13,7 +13,7 @@ import (
 
 func GetFonts(t *testing.T) (fonts []Ttx) {
 	fs := []string{
-		"testdata/testfonts/luximr.ttx",
+		"../fontastic/luximr.ttx",
 		//"testdata/testfonts/luxirr.ttx",
 		//"testdata/testfonts/luxisr.ttx",
 	}

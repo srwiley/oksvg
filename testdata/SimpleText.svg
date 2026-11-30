@@ -10,9 +10,9 @@
 
     <circle fill="yellow" cx="390" cy="390" r="5" />
 
-    <text font-size="50px" fill="black" x="50" y="60" >ABCDEFGHIJKLMN
+    <text font-size="50px" fill="black" x="50" y="60" >G
     </text>
-    <text font-size="50px" fill="black" x="50" y="120" >OPQRSTUVWXYZ
+    <text font-size="50px" fill="black" x="50" y="140" >OPQRSTUVWXYZ
     </text>
 
 
