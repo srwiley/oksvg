@@ -161,7 +161,7 @@ func (c *IconCursor) readTransformAttr(m1 rasterx.Matrix2D, k string) (rasterx.M
 	case "scale":
 		switch ln {
 		case 1:
-			m1 = m1.Scale(c.points[0], 0)
+			m1 = m1.Scale(c.points[0], c.points[0])
 		case 2:
 			m1 = m1.Scale(c.points[0], c.points[1])
 		default:
