@@ -1,0 +1,19 @@
+<!--<?xml version="1.0" encoding="utf-8"?>-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+
+    <circle fill="red" cx="10" cy="10" r="5" />
+
+    <circle fill="blue" cx="10" cy="390" r="5" />
+
+    <circle fill="green" cx="390" cy="10" r="5" />
+
+    <circle fill="yellow" cx="390" cy="390" r="5" />
+
+    <text font-size="50px" fill="black" x="50" y="60" >G
+    </text>
+    <text font-size="50px" fill="black" x="50" y="140" >OPQRSTUVWXYZ
+    </text>
+
+
+</svg>
