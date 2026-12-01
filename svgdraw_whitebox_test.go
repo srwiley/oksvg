@@ -75,3 +75,44 @@ func TestParseColorValuePercent(t *testing.T) {
 		t.Error("parseColorValue(\"abc%\") returned no error")
 	}
 }
+
+func TestPathCursorScientificNotation(t *testing.T) {
+	pointCases := []struct {
+		in   string
+		want []float64
+	}{
+		{"1e-2,20", []float64{0.01, 20}},
+		{"1E-2,20", []float64{0.01, 20}},
+		{"1e+2,20", []float64{100, 20}},
+		{"1E+2,-3E-1", []float64{100, -0.3}},
+		{"+10,+20", []float64{10, 20}},
+		{"1e+2+3E-1", []float64{100, 0.3}},
+	}
+	for _, tc := range pointCases {
+		c := new(PathCursor)
+		if err := c.GetPoints(tc.in); err != nil {
+			t.Errorf("GetPoints(%q) returned error: %v", tc.in, err)
+			continue
+		}
+		if len(c.points) != len(tc.want) {
+			t.Errorf("GetPoints(%q) = %v, want %v", tc.in, c.points, tc.want)
+			continue
+		}
+		for i := range tc.want {
+			if c.points[i] != tc.want[i] {
+				t.Errorf("GetPoints(%q)[%d] = %v, want %v", tc.in, i, c.points[i], tc.want[i])
+			}
+		}
+	}
+
+	pathCases := []string{
+		"M1E-2,20 L1e+2,20 L2E+1,-3E-1 Z",
+		"M+10,+20 L1E2,3E+1",
+	}
+	for _, d := range pathCases {
+		c := new(PathCursor)
+		if err := c.CompilePath(d); err != nil {
+			t.Errorf("CompilePath(%q) returned error: %v", d, err)
+		}
+	}
+}
