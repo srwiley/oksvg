@@ -75,3 +75,54 @@ func TestParseColorValuePercent(t *testing.T) {
 		t.Error("parseColorValue(\"abc%\") returned no error")
 	}
 }
+
+// TestGetPointsExponent covers scientific notation in path number lists.
+// Per the SVG path grammar a number may carry an exponent introduced by
+// either "e" or "E" and followed by an optional "+" or "-" sign, so values
+// such as "1e+5" and "1E5" must parse to the same floats as "100000".
+func TestGetPointsExponent(t *testing.T) {
+	tests := []struct {
+		in   string
+		want []float64
+	}{
+		{"1e5 2e5", []float64{100000, 200000}},
+		{"1e+5 2e-5", []float64{100000, 0.00002}},
+		{"1E5 2E5", []float64{100000, 200000}},
+		{"1E+5 2E-5", []float64{100000, 0.00002}},
+		{"1.5e3", []float64{1500}},
+		{"1.5E-3", []float64{0.0015}},
+		{"1e5-2e5", []float64{100000, -200000}},
+	}
+	for _, tc := range tests {
+		c := new(PathCursor)
+		if err := c.GetPoints(tc.in); err != nil {
+			t.Errorf("GetPoints(%q) returned error: %v", tc.in, err)
+			continue
+		}
+		if len(c.points) != len(tc.want) {
+			t.Errorf("GetPoints(%q) = %v, want %v", tc.in, c.points, tc.want)
+			continue
+		}
+		for i, w := range tc.want {
+			if c.points[i] != w {
+				t.Errorf("GetPoints(%q)[%d] = %v, want %v", tc.in, i, c.points[i], w)
+			}
+		}
+	}
+}
+
+// TestCompilePathExponent ensures an uppercase "E" exponent inside a number is
+// not mistaken for a path command, and that signed exponents compile cleanly.
+func TestCompilePathExponent(t *testing.T) {
+	for _, p := range []string{
+		"M1e5,0 L2e5,0",
+		"M1e+5,0 L2e+5,0",
+		"M1E5,0 L2E5,0",
+		"M1E+5,0 L2E-5,0",
+	} {
+		c := &PathCursor{ErrorMode: StrictErrorMode}
+		if err := c.CompilePath(p); err != nil {
+			t.Errorf("CompilePath(%q) returned error: %v", p, err)
+		}
+	}
+}
