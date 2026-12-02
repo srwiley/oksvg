@@ -481,10 +481,19 @@ var (
 		if !strings.HasPrefix(href, "#") {
 			return errors.New("only the ID CSS selector is supported")
 		}
-		defs, ok := c.icon.Defs[href[1:]]
+		id := href[1:]
+		if c.activeUses[id] {
+			return errors.New("recursive <use> reference to \"" + href + "\"")
+		}
+		defs, ok := c.icon.Defs[id]
 		if !ok {
 			return errors.New("href ID in use statement was not found in saved defs")
 		}
+		if c.activeUses == nil {
+			c.activeUses = make(map[string]bool)
+		}
+		c.activeUses[id] = true
+		defer delete(c.activeUses, id)
 		for _, def := range defs {
 			if def.Tag == "endg" {
 				// pop style
