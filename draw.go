@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"log"
+	"math"
 	"strings"
 
 	"github.com/srwiley/rasterx"
@@ -468,17 +469,13 @@ func (cursor *IconCursor) writeText() (err error) {
 	}
 	text := cursor.states[len(cursor.states)-1].text
 	if len(text) > 0 {
-		// pop the attrs
-		//var attrs []xml.Attr
 		attrs := cursor.states[len(cursor.states)-1].attr
-		//cursor.textAttr = cursor.textAttr[0 : len(cursor.textAttr)-1]
 		tx := 0.0
 		ty := 0.0
-		dx := 0.0
-		dy := 0.0
 		kerning := true
-		//fontFamily := ""
-		fontSize := 12.0 // default font size
+		fontSize := 12.0
+		var rotateList, dxList, dyList []float64
+		
 		for _, a := range attrs {
 			switch a.Name.Local {
 			case "x":
@@ -486,16 +483,16 @@ func (cursor *IconCursor) writeText() (err error) {
 			case "y":
 				ty, err = parseFloat(a.Value, 64)
 			case "dx":
-				dx, err = parseFloat(a.Value, 64)
+				dxList, err = ReadFloatList(a.Value)
 			case "dy":
-				dy, err = parseFloat(a.Value, 64)
+				dyList, err = ReadFloatList(a.Value)
+			case "rotate":
+				rotateList, err = ReadFloatList(a.Value)
 			case "font-kerning":
 				v := strings.ToLower(a.Value)
 				if v == "false" || v == "no" || v == "0" {
 					kerning = true
 				}
-			case "font-family":
-				//fontFamily = a.Value
 			case "font-size":
 				fontSize, err = parseFloat(a.Value, 64)
 			}
@@ -503,14 +500,52 @@ func (cursor *IconCursor) writeText() (err error) {
 				return err
 			}
 		}
-		scale := fontSize * 125 / 72 / 64 // Seems to work.
-		m := rasterx.Identity.Translate(tx+dx, ty+dy).Scale(scale, scale)
+		
+		scale := fontSize * 125 / 72 / 64
 		curStyle := cursor.states[len(cursor.states)-1].style
-		p, _, _ := cursor.fonts[0].StringToPaths(text, m, kerning)
-		//fmt.Println("FF :", fontFamily)
-		//fmt.Println("text :", text)
-		//fmt.Println("style", cursor.StyleStack[len(cursor.StyleStack)-1])
-		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{curStyle, p})
+		
+		var allPaths rasterx.Path
+		lastX, lastY := tx, ty
+		
+		if len(dxList) == 0 {
+			dxList = []float64{0}
+		}
+		if len(dyList) == 0 {
+			dyList = []float64{0}
+		}
+		if len(rotateList) == 0 {
+			rotateList = []float64{0}
+		}
+		
+		dxIdx, dyIdx, rotateIdx := 0, 0, 0
+		
+		for _, r := range text {
+			dx := dxList[dxIdx]
+			dy := dyList[dyIdx]
+			rotate := rotateList[rotateIdx]
+			
+			if dxIdx < len(dxList)-1 {
+				dxIdx++
+			}
+			if dyIdx < len(dyList)-1 {
+				dyIdx++
+			}
+			if rotateIdx < len(rotateList)-1 {
+				rotateIdx++
+			}
+			
+			m := rasterx.Identity.Translate(lastX+dx, lastY+dy).Rotate(rotate * math.Pi / 180).Scale(scale, scale)
+			p, _, consumed := cursor.fonts[0].StringToPaths(string(r), m, kerning)
+			
+			if consumed > 0 {
+				allPaths = append(allPaths, p...)
+			}
+			
+			lastX += dx
+			lastY += dy
+		}
+		
+		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{curStyle, allPaths})
 	}
 	return
 }
