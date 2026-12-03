@@ -173,10 +173,9 @@ func TestLandscapeIcons(t *testing.T) {
 
 func TestTestIcons(t *testing.T) {
 	for _, p := range []string{
-		//"fire", "astronaut", "jupiter", "lander", "school-bus", "telescope", "content-cut-light", "defs",
-		//"24px", "badelement", "original", "tagsremoved", "gear-solid-full", "donut", "sheild", "aniso", "singlescale",
-		//"restartAlt",
-		"SimpleText",
+		"fire", "astronaut", "jupiter", "lander", "school-bus", "telescope", "content-cut-light", "defs",
+		"24px", "badelement", "original", "tagsremoved", "gear-solid-full", "donut", "sheild", "aniso", "singlescale",
+		"restartAlt",
 	} {
 		SaveIcon(t, "testdata/testIcons/"+p+".svg")
 	}

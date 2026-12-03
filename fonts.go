@@ -442,7 +442,6 @@ func (ttx *Ttx) RuneToPaths(r rune, lastG string, m rasterx.Matrix2D, useKerning
 	for _, c := range g.Contours {
 		c.ContourToPath(advance, q)
 	}
-	fmt.Println("n, w, lsb", g.Name, g.Width, g.Lsb)
 	advance.X += fixed.Int26_6(int(g.Width))
 	lastG = g.Name
 	return

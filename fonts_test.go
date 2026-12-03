@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,14 +12,18 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
+func TestSVGText(t *testing.T) {
+	fonts := GetFonts(t)
+	SaveIconF(t, fonts, "testdata/testIcons/SimpleText.svg")
+}
+
 func GetFonts(t *testing.T) (fonts []Ttx) {
 	fs := []string{
-		//"testdata/testfonts/luximr.ttx",
+		//"testdata/testfonts/luximr.ttx", // Has no kerning data
 		//"testdata/testfonts/luxirr.ttx",
-		"testdata/testfonts/CenturyGothic.ttx",
+		"testdata/testfonts/luxisr.ttx",
 	}
 	for _, fstr := range fs {
-		fmt.Println("File: ", fstr)
 		file, err := os.Open(fstr)
 		if err != nil {
 			t.Error(err)
@@ -29,7 +34,8 @@ func GetFonts(t *testing.T) (fonts []Ttx) {
 			t.Error(err)
 			return
 		}
-		tx.Name = "CenturyGothic"
+		filename := filepath.Base(fstr)
+		tx.Name = strings.TrimSuffix(filename, filepath.Ext(filename))
 		fonts = append(fonts, tx)
 	}
 	return
@@ -93,12 +99,6 @@ func DrawIconF(t *testing.T, fonts []Ttx, iconPath string) image.Image {
 	raster := rasterx.NewDasher(w, h, scannerGV)
 	icon.Draw(raster, 1.0)
 	return img
-}
-
-func TestSVGText(t *testing.T) {
-	fonts := GetFonts(t)
-	t.Log("loaded fonts ", len(fonts))
-	SaveIconF(t, fonts, "testdata/testIcons/SimpleText.svg")
 }
 
 func TestReadTTx(t *testing.T) {

@@ -473,7 +473,6 @@ func (cursor *IconCursor) writeText() (err error) {
 		ty := 0.0
 		kerning := true
 		letterSpacing := 0.0
-		//hasLetterSpacing := false
 		fontSize := 12.0
 		var rotateList, dxList, dyList []float64
 
@@ -497,19 +496,13 @@ func (cursor *IconCursor) writeText() (err error) {
 			case "font-size":
 				fontSize, err = parseFloat(a.Value, 64)
 			case "letter-spacing":
-				//hasLetterSpacing = true
 				letterSpacing, err = parseFloat(a.Value, 64)
 			}
 			if err != nil {
 				return err
 			}
 		}
-
-		// if !hasLetterSpacing {
-		// 	letterSpacing = 0
-		// }
-
-		scale := fontSize * 125 / 72 / 64
+		scale := fontSize * 125 / 72 / 64 // Magic pt to pixels scaling size
 		letterSpacing *= scale
 		curStyle := cursor.states[len(cursor.states)-1].style
 
@@ -552,8 +545,8 @@ func (cursor *IconCursor) writeText() (err error) {
 				allPaths = append(allPaths, p...)
 			}
 
-			posX += float64(advance.X) / 64
-			posY += float64(advance.Y) / 64
+			posX += float64(advance.X) / 64 * scale
+			posY += float64(advance.Y) / 64 * scale
 
 			if i < len(text)-1 {
 				posX += letterSpacing
