@@ -325,6 +325,14 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 		if k != "fill-opacity" {
 			curStyle.LineOpacity *= op
 		}
+	case "font-name":
+		curStyle.fontIndex = 0
+		for i, f := range c.fonts {
+			if f.Name == v {
+				curStyle.fontIndex = i
+				break
+			}
+		}
 	case "transform":
 		m, err := c.parseTransform(v)
 		if err != nil {

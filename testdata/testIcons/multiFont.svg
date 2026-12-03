@@ -1,0 +1,16 @@
+<!--<?xml version="1.0" encoding="utf-8"?>-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 600">
+
+    <text font-size="65px" fill="black" x="50" y="140" >AVAWAW: The quick brown fox jumps over the lazy dog.
+    </text>
+    <text font-size="65px" fill="green" x="50" y="200" font-name="luximr" >AVAWAW: The quick brown fox jumps over the lazy dog.
+    </text>
+    <text font-size="65px" fill="blue" x="50" y="260" font-name="luxirr" >AVAWAW: The quick brown fox jumps over the lazy dog.
+    </text>
+    <text font-size="65px" fill="red" x="50" y="320" font-name="luwhatevexirr" >AVAWAW: The quick brown fox jumps over the lazy dog.
+    </text>
+
+
+
+</svg>

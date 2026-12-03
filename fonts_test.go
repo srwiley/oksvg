@@ -15,13 +15,14 @@ import (
 func TestSVGText(t *testing.T) {
 	fonts := GetFonts(t)
 	SaveIconF(t, fonts, "testdata/testIcons/SimpleText.svg")
+	SaveIconF(t, fonts, "testdata/testIcons/multiFont.svg")
 }
 
 func GetFonts(t *testing.T) (fonts []Ttx) {
 	fs := []string{
-		//"testdata/testfonts/luximr.ttx", // Has no kerning data
-		//"testdata/testfonts/luxirr.ttx",
 		"testdata/testfonts/luxisr.ttx",
+		"testdata/testfonts/luximr.ttx", // Has no kerning data
+		"testdata/testfonts/luxirr.ttx",
 	}
 	for _, fstr := range fs {
 		file, err := os.Open(fstr)

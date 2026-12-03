@@ -505,6 +505,7 @@ func (cursor *IconCursor) writeText() (err error) {
 		scale := fontSize * 125 / 72 / 64 // Magic pt to pixels scaling size
 		letterSpacing *= scale
 		curStyle := cursor.states[len(cursor.states)-1].style
+		fontIndex := min(curStyle.fontIndex, len(cursor.fonts)-1)
 
 		var allPaths rasterx.Path
 		posX, posY := tx, ty
@@ -538,7 +539,7 @@ func (cursor *IconCursor) writeText() (err error) {
 			}
 
 			m := rasterx.Identity.Translate(posX+dx, posY+dy).Rotate(rotate*math.Pi/180).Scale(scale, scale)
-			gname, p, advance := cursor.fonts[0].RuneToPaths(r, lastGName, m, kerning)
+			gname, p, advance := cursor.fonts[fontIndex].RuneToPaths(r, lastGName, m, kerning)
 			lastGName = gname
 
 			if len(p) > 0 {
