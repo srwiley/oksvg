@@ -10,19 +10,21 @@
 
     <circle fill="yellow" cx="390" cy="390" r="5" />
 
-    <text font-size="50px" fill="black" x="50" y="60" >G
-    </text>
-    <text font-size="50px" fill="black" x="50" y="140" >OPQRSTUVWXYZ
+    <text font-size="50px" letter-spacing="0" fill="blue" x="50" y="140" >IIITIPQRSTUVWXYZ
     </text>
     <text font-size="50px" fill="black" x="50" y="190" rotate="15,-15,10,-10" >OPQRSTUVWXYZ
     </text>
 
     <text font-size="50px" fill="black" x="50" y="250"  dy="2,-3,5,0" >
-    ABCDEF</text>
+    AVmBCDEF</text>
 
 
-    <text font-size="50px" fill="black" x="50" y="300"  dx="2,-3,5,0" >
-    ABCDEF</text>
+    <text font-size="50px" fill="black" x="50" y="300"  font-kerning="true">
+    AVmBCDEF</text>
+
+
+    <text font-size="50px" fill="red" x="50" y="350" letter-spacing="5" font-kerning="false">
+    AVmBCDEF</text>
 
 
 </svg>

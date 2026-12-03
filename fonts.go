@@ -424,30 +424,27 @@ func (ttx *Ttx) GlyphForRune(tk rune) (g Glyph, ok bool) {
 	return
 }
 
-// StringToPaths converts text to a path in the font's units, transformed by m.
+// RuneToPaths converts a rune to a path in the font's units, transformed by m.
 // It returns the path, the total advance and the number of runes consumed.
-func (ttx *Ttx) StringToPaths(text string, m rasterx.Matrix2D, useKerning bool) (p rasterx.Path, advance fixed.Point26_6, consumed int) {
+func (ttx *Ttx) RuneToPaths(r rune, lastG string, m rasterx.Matrix2D, useKerning bool) (gname string, p rasterx.Path, advance fixed.Point26_6) {
 	q := &rasterx.MatrixAdder{M: m, Adder: &p}
-	var lastName string
-	text = strings.Join(strings.Fields(text), " ")
-	for _, tk := range text {
-		g, ok := ttx.GlyphForRune(tk)
-		if !ok {
-			continue
-		}
-		if len(lastName) > 0 && useKerning {
-			kern, ok := ttx.KernTable[lastName+":"+g.Name]
-			if ok {
-				advance.X += fixed.Int26_6(int(kern))
-			}
-		}
-		consumed++
-		for _, c := range g.Contours {
-			c.ContourToPath(advance, q)
-		}
-		advance.X += fixed.Int26_6(int(g.Width))
-		lastName = g.Name
+	g, ok := ttx.GlyphForRune(r)
+	if !ok {
+		return
 	}
+	gname = g.Name
+	if len(lastG) > 0 && useKerning {
+		kern, gotkval := ttx.KernTable[lastG+":"+g.Name]
+		if gotkval {
+			advance.X += fixed.Int26_6(int(kern))
+		}
+	}
+	for _, c := range g.Contours {
+		c.ContourToPath(advance, q)
+	}
+	fmt.Println("n, w, lsb", g.Name, g.Width, g.Lsb)
+	advance.X += fixed.Int26_6(int(g.Width))
+	lastG = g.Name
 	return
 }
 
@@ -464,11 +461,6 @@ func (c Contour) ContourToPath(ori fixed.Point26_6, p rasterx.Adder) {
 		return // Single point doth not make a glyph
 	}
 	lastPt := c[0]
-	//lastPt.X += x
-	//lastPt.Y += y
-	// if !c[0].On {
-	// 	fmt.Println("Off curve first point")
-	// }
 	p.Start(toFixedP(lastPt.X, -lastPt.Y))
 	for i := 1; i < len(c); i++ {
 		pt := c[i]

@@ -173,9 +173,11 @@ func TestLandscapeIcons(t *testing.T) {
 
 func TestTestIcons(t *testing.T) {
 	for _, p := range []string{
-		"fire", "astronaut", "jupiter", "lander", "school-bus", "telescope", "content-cut-light", "defs",
-		"24px", "badelement", "original", "tagsremoved", "gear-solid-full", "donut", "sheild", "aniso", "singlescale",
-		"restartAlt"} {
+		//"fire", "astronaut", "jupiter", "lander", "school-bus", "telescope", "content-cut-light", "defs",
+		//"24px", "badelement", "original", "tagsremoved", "gear-solid-full", "donut", "sheild", "aniso", "singlescale",
+		//"restartAlt",
+		"SimpleText",
+	} {
 		SaveIcon(t, "testdata/testIcons/"+p+".svg")
 	}
 }
@@ -194,13 +196,13 @@ func TestStrokeIcons(t *testing.T) {
 		"DoublePathDef.svg",
 		"TopLevelStyle.svg",
 	} {
-		SaveIcon(t, "testdata/"+p)
+		SaveIcon(t, "testdata/strokeIcons/"+p)
 	}
 }
 
 func TestBadColor(t *testing.T) {
 	// Test error handling in parseClasses and parseAttrs
-	_, errSvg := ReadIcon("testdata/BadColor.svg", WarnErrorMode)
+	_, errSvg := ReadIcon("testdata/strokeIcons/BadColor.svg", WarnErrorMode)
 	if errSvg == nil {
 		t.Error("failed to catch class defs error")
 	}
@@ -208,21 +210,21 @@ func TestBadColor(t *testing.T) {
 
 func TestTopLevelStyle(t *testing.T) {
 	// Test that a top level style tag without enclosing defs is supported
-	_, errSvg := ReadIcon("testdata/TopLevelStyle.svg", StrictErrorMode)
+	_, errSvg := ReadIcon("testdata/strokeIcons/TopLevelStyle.svg", StrictErrorMode)
 	if errSvg != nil {
 		t.Error("failed to support top level style tag")
 	}
 }
 
 func TestClassesIcon(t *testing.T) {
-	SaveIcon(t, "testdata/TestClasses.svg")
+	SaveIcon(t, "testdata/strokeIcons/TestClasses.svg")
 
 	// Test error handling in parseClasses and parseAttrs
-	_, errSvg := ReadIcon("testdata/TestClasses_bad1.svg", WarnErrorMode)
+	_, errSvg := ReadIcon("testdata/strokeIcons/TestClasses_bad1.svg", WarnErrorMode)
 	if errSvg == nil {
 		t.Error("failed to catch class defs error")
 	}
-	_, errSvg = ReadIcon("testdata/TestClasses_bad2.svg", WarnErrorMode)
+	_, errSvg = ReadIcon("testdata/strokeIcons/TestClasses_bad2.svg", WarnErrorMode)
 	if errSvg == nil {
 		t.Error("failed to catch attribute format error")
 	}

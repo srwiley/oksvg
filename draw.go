@@ -384,7 +384,6 @@ var (
 		}
 		return nil
 	}
-
 	useF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
 		var (
 			href string
@@ -474,6 +473,7 @@ func (cursor *IconCursor) writeText() (err error) {
 		ty := 0.0
 		kerning := true
 		letterSpacing := 0.0
+		//hasLetterSpacing := false
 		fontSize := 12.0
 		var rotateList, dxList, dyList []float64
 
@@ -497,6 +497,7 @@ func (cursor *IconCursor) writeText() (err error) {
 			case "font-size":
 				fontSize, err = parseFloat(a.Value, 64)
 			case "letter-spacing":
+				//hasLetterSpacing = true
 				letterSpacing, err = parseFloat(a.Value, 64)
 			}
 			if err != nil {
@@ -504,11 +505,12 @@ func (cursor *IconCursor) writeText() (err error) {
 			}
 		}
 
-		if letterSpacing == 0.0 {
-			letterSpacing = fontSize / 20
-		}
+		// if !hasLetterSpacing {
+		// 	letterSpacing = 0
+		// }
 
 		scale := fontSize * 125 / 72 / 64
+		letterSpacing *= scale
 		curStyle := cursor.states[len(cursor.states)-1].style
 
 		var allPaths rasterx.Path
@@ -525,7 +527,8 @@ func (cursor *IconCursor) writeText() (err error) {
 		}
 
 		dxIdx, dyIdx, rotateIdx := 0, 0, 0
-
+		lastGName := ""
+		text = strings.Join(strings.Fields(text), " ")
 		for i, r := range text {
 			dx := dxList[dxIdx]
 			dy := dyList[dyIdx]
@@ -542,9 +545,10 @@ func (cursor *IconCursor) writeText() (err error) {
 			}
 
 			m := rasterx.Identity.Translate(posX+dx, posY+dy).Rotate(rotate*math.Pi/180).Scale(scale, scale)
-			p, advance, consumed := cursor.fonts[0].StringToPaths(string(r), m, kerning)
+			gname, p, advance := cursor.fonts[0].RuneToPaths(r, lastGName, m, kerning)
+			lastGName = gname
 
-			if consumed > 0 {
+			if len(p) > 0 {
 				allPaths = append(allPaths, p...)
 			}
 

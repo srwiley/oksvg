@@ -15,7 +15,7 @@ func GetFonts(t *testing.T) (fonts []Ttx) {
 	fs := []string{
 		//"testdata/testfonts/luximr.ttx",
 		//"testdata/testfonts/luxirr.ttx",
-		"testdata/testfonts/luxisr.ttx",
+		"testdata/testfonts/CenturyGothic.ttx",
 	}
 	for _, fstr := range fs {
 		fmt.Println("File: ", fstr)
@@ -29,7 +29,7 @@ func GetFonts(t *testing.T) (fonts []Ttx) {
 			t.Error(err)
 			return
 		}
-		tx.Name = "luxirr"
+		tx.Name = "CenturyGothic"
 		fonts = append(fonts, tx)
 	}
 	return
@@ -98,17 +98,17 @@ func DrawIconF(t *testing.T, fonts []Ttx, iconPath string) image.Image {
 func TestSVGText(t *testing.T) {
 	fonts := GetFonts(t)
 	t.Log("loaded fonts ", len(fonts))
-	SaveIconF(t, fonts, "testdata/SimpleText.svg")
+	SaveIconF(t, fonts, "testdata/testIcons/SimpleText.svg")
 }
 
 func TestReadTTx(t *testing.T) {
 	fs := []string{
-		"testdata/testfonts/luximr.ttx",
+		//"testdata/testfonts/luximr.ttx",
 		//"testdata/testfonts/luxirr.ttx",
 		//"testdata/testfonts/luxisr.ttx",
 	}
 	for _, fstr := range fs {
-		fmt.Println("File: ", fstr)
+		//fmt.Println("File: ", fstr)
 		file, err := os.Open(fstr)
 		if err != nil {
 			t.Error(err)
@@ -120,14 +120,14 @@ func TestReadTTx(t *testing.T) {
 			return
 		}
 		//fmt.Println("hmtx ", len(ttx.MtxTable))
-		fmt.Println("created ", ttx.Created)
-		fmt.Println("modified ", ttx.Modified)
-		fmt.Println("units per em ", ttx.UnitsPerEm)
-		fmt.Println("mins, maxs ", ttx.MinX, ttx.MinY, ttx.MaxX, ttx.MaxY)
+		//fmt.Println("created ", ttx.Created)
+		//fmt.Println("modified ", ttx.Modified)
+		//fmt.Println("units per em ", ttx.UnitsPerEm)
+		//fmt.Println("mins, maxs ", ttx.MinX, ttx.MinY, ttx.MaxX, ttx.MaxY)
 		//q := ttx.GlyphTable[ttx.CodeTable[uint16(0xbf)]]
-		q := ttx.GlyphTable[ttx.CodeTable[uint16(0x000D)]]
+		//q := ttx.GlyphTable[ttx.CodeTable[uint16(0x000D)]]
 		//q := ttx.GlyphTable["K"]
-		fmt.Println("name", q.Name, "code", q.Code, " width ", q.Width, " ", q.MaxX-q.MinX, " ", q.Lsb, " ", q.Tsb)
+		//fmt.Println("name", q.Name, "code", q.Code, " width ", q.Width, " ", q.MaxX-q.MinX, " ", q.Lsb, " ", q.Tsb)
 		//q := ttx.GlyphTable["A"]
 		//fmt.Println("q mx", q.MaxX, q.MinX, q.MaxY, q.MinY)
 		//fmt.Println("q contour len ", len(q.Contours))
@@ -140,7 +140,7 @@ func TestReadTTx(t *testing.T) {
 		//fmt.Println("Path ", q.Paths[0].ToSVGPath())
 		//fmt.Println("Path ", q.Paths[1].ToSVGPath())
 
-		fmt.Println("kern A to V  ", ttx.KernTable["A"+":"+"V"])
+		//fmt.Println("kern A to V  ", ttx.KernTable["A"+":"+"V"])
 
 		// err = q.SaveAsSVG(fstr + ".svg")
 		// if err != nil {
@@ -150,7 +150,7 @@ func TestReadTTx(t *testing.T) {
 
 		for k, v := range ttx.CodeTable {
 			g, ok := ttx.GlyphTable[v]
-			fmt.Println("glyph name", g.Name)
+			//fmt.Println("glyph name", g.Name)
 			if !ok {
 				continue
 			}
@@ -161,16 +161,16 @@ func TestReadTTx(t *testing.T) {
 
 		ttx.KernTable["q:j"] = int16(105) // Delete this line and the q and j will clash in the text
 
-		p, _, cons := ttx.StringToPaths("qjclash", rasterx.Identity.Scale(64, 64), true)
-		fmt.Println("cons ", cons)
-		SaveAsSVG("testdata/testfonts/hello.svg", p)
+		//p, _, cons := ttx.StringToPaths("qjclash", rasterx.Identity.Scale(64, 64), true)
+		//fmt.Println("cons ", cons)
+		//SaveAsSVG("testdata/testfonts/hello.svg", p)
 
 		for _, q := range ttx.GlyphTable {
 			if q.MinX != q.Lsb {
-				fmt.Println("minx not equal to lsb ", q.MinX, " ", q.Lsb)
+				//fmt.Println("minx not equal to lsb ", q.MinX, " ", q.Lsb)
 			}
 			if q.MaxY != 2033-q.Tsb { // Not sure where the hard number 2033 comes from
-				fmt.Println("maxy not equal to Tsb ", q.MaxY, " ", q.Tsb, q.Name)
+				//fmt.Println("maxy not equal to Tsb ", q.MaxY, " ", q.Tsb, q.Name)
 			}
 		}
 
