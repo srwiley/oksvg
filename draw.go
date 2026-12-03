@@ -475,7 +475,7 @@ func (cursor *IconCursor) writeText() (err error) {
 		kerning := true
 		fontSize := 12.0
 		var rotateList, dxList, dyList []float64
-		
+
 		for _, a := range attrs {
 			switch a.Name.Local {
 			case "x":
@@ -490,8 +490,8 @@ func (cursor *IconCursor) writeText() (err error) {
 				rotateList, err = ReadFloatList(a.Value)
 			case "font-kerning":
 				v := strings.ToLower(a.Value)
-				if v == "false" || v == "no" || v == "0" {
-					kerning = true
+				if v == "none" || v == "false" || v == "no" || v == "0" {
+					kerning = false
 				}
 			case "font-size":
 				fontSize, err = parseFloat(a.Value, 64)
@@ -500,13 +500,13 @@ func (cursor *IconCursor) writeText() (err error) {
 				return err
 			}
 		}
-		
+
 		scale := fontSize * 125 / 72 / 64
 		curStyle := cursor.states[len(cursor.states)-1].style
-		
+
 		var allPaths rasterx.Path
-		lastX, lastY := tx, ty
-		
+		posX, posY := tx, ty
+
 		if len(dxList) == 0 {
 			dxList = []float64{0}
 		}
@@ -516,14 +516,14 @@ func (cursor *IconCursor) writeText() (err error) {
 		if len(rotateList) == 0 {
 			rotateList = []float64{0}
 		}
-		
+
 		dxIdx, dyIdx, rotateIdx := 0, 0, 0
-		
+
 		for _, r := range text {
 			dx := dxList[dxIdx]
 			dy := dyList[dyIdx]
 			rotate := rotateList[rotateIdx]
-			
+
 			if dxIdx < len(dxList)-1 {
 				dxIdx++
 			}
@@ -533,18 +533,18 @@ func (cursor *IconCursor) writeText() (err error) {
 			if rotateIdx < len(rotateList)-1 {
 				rotateIdx++
 			}
-			
-			m := rasterx.Identity.Translate(lastX+dx, lastY+dy).Rotate(rotate * math.Pi / 180).Scale(scale, scale)
-			p, _, consumed := cursor.fonts[0].StringToPaths(string(r), m, kerning)
-			
+
+			m := rasterx.Identity.Translate(posX+dx, posY+dy).Rotate(rotate*math.Pi/180).Scale(scale, scale)
+			p, advance, consumed := cursor.fonts[0].StringToPaths(string(r), m, kerning)
+
 			if consumed > 0 {
 				allPaths = append(allPaths, p...)
 			}
-			
-			lastX += dx
-			lastY += dy
+
+			posX += float64(advance.X) / 64
+			posY += float64(advance.Y) / 64
 		}
-		
+
 		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{curStyle, allPaths})
 	}
 	return

@@ -13,9 +13,9 @@ import (
 
 func GetFonts(t *testing.T) (fonts []Ttx) {
 	fs := []string{
-		"../fontastic/luximr.ttx",
+		//"testdata/testfonts/luximr.ttx",
 		//"testdata/testfonts/luxirr.ttx",
-		//"testdata/testfonts/luxisr.ttx",
+		"testdata/testfonts/luxisr.ttx",
 	}
 	for _, fstr := range fs {
 		fmt.Println("File: ", fstr)

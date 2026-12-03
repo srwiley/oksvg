@@ -14,6 +14,15 @@
     </text>
     <text font-size="50px" fill="black" x="50" y="140" >OPQRSTUVWXYZ
     </text>
+    <text font-size="50px" fill="black" x="50" y="190" rotate="15,-15,10,-10" >OPQRSTUVWXYZ
+    </text>
+
+    <text font-size="50px" fill="black" x="50" y="250"  dy="2,-3,5,0" >
+    ABCDEF</text>
+
+
+    <text font-size="50px" fill="black" x="50" y="300"  dx="2,-3,5,0" >
+    ABCDEF</text>
 
 
 </svg>

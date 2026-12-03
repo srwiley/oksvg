@@ -116,3 +116,46 @@ func loadTestFonts() []Ttx {
 	}
 	return []Ttx{tx}
 }
+
+func TestTextFontKerningAttribute(t *testing.T) {
+	fonts := loadTestFonts()
+	
+	testCases := []struct {
+		name   string
+		svg    string
+		desc   string
+	}{
+		{
+			name: "font-kerning=none",
+			svg:  `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><text x="10" y="50" font-size="20" font-kerning="none">AV</text></svg>`,
+			desc: "Should render with kerning disabled",
+		},
+		{
+			name: "font-kerning=auto",
+			svg:  `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><text x="10" y="50" font-size="20" font-kerning="auto">AV</text></svg>`,
+			desc: "Should render with kerning enabled (default behavior)",
+		},
+		{
+			name: "font-kerning=normal",
+			svg:  `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><text x="10" y="50" font-size="20" font-kerning="normal">AV</text></svg>`,
+			desc: "Should render with kerning enabled",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cursor := NewIconCursor()
+			cursor.SetFonts(fonts)
+			
+			icon, err := cursor.ReadIconStream(strings.NewReader(tc.svg), WarnErrorMode)
+			if err != nil {
+				t.Errorf("unexpected error: %v", err)
+				return
+			}
+			
+			if len(icon.SVGPaths) != 1 {
+				t.Errorf("expected 1 path(s), got %d", len(icon.SVGPaths))
+			}
+		})
+	}
+}
