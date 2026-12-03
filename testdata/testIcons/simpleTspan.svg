@@ -1,0 +1,17 @@
+<!--<?xml version="1.0" encoding="utf-8"?>-->
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 600">
+
+    <!-- Inline styling: the span overrides only its own fill. -->
+    <text font-size="65px" fill="black" x="50" y="140">Black text, <tspan fill="red">red span</tspan>, black again.</text>
+
+    <!-- Absolute positioning: x and y on a span start a new line. -->
+    <text font-size="65px" fill="black" x="50" y="240">First line<tspan x="50" y="320">Second line</tspan></text>
+
+    <!-- Relative offset: dy raises the span like a superscript. -->
+    <text font-size="65px" fill="black" x="50" y="420">E = mc<tspan dy="-30" font-size="40px">2</tspan></text>
+
+    <!-- Nested spans: each level overrides its own style. -->
+    <text font-size="65px" fill="black" x="50" y="500">A<tspan fill="blue">B<tspan fill="green">C</tspan>D</tspan>E</text>
+
+</svg>

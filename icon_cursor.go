@@ -35,11 +35,12 @@ type (
 	// IconCursor is used while parsing SVG files.
 	IconCursor struct {
 		PathCursor
-		icon       *SvgIcon
-		states     []state
-		grad       *rasterx.Gradient
-		fonts      []Ttx
-		currentDef []definition
+		icon         *SvgIcon
+		states       []state
+		grad         *rasterx.Gradient
+		fonts        []Ttx
+		textX, textY float64 // current text pen position
+		currentDef   []definition
 	}
 )
 

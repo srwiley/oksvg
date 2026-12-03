@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/srwiley/rasterx"
@@ -36,6 +37,7 @@ var (
 		"style":          styleF,
 		"title":          titleF,
 		"text":           textF,
+		"tspan":          tSpanF,
 		"linearGradient": linearGradientF,
 		"radialGradient": radialGradientF,
 	}
@@ -228,16 +230,21 @@ var (
 		c.states[len(c.states)-1].inText = true
 		//c.text = ""
 		c.states[len(c.states)-1].attr = attrs
+		c.textX, c.textY = 0, 0
 		return nil
 	}
 
-	// tSpanF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
-	// 	// write out any current text
-	// 	//c.states[len(c.states)-1].inTSpan = true
-	// 	//c.text = ""
-	// 	c.states[len(c.states)-1].attr = attrs
-	// 	return nil
-	// }
+	tSpanF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
+		// Flush the parent's pending text so the span continues from its pen.
+		parent := &c.states[len(c.states)-2]
+		if err := c.writeText(parent); err != nil {
+			return err
+		}
+		// Inherit the parent's text attributes, overridden by the span's own.
+		st := &c.states[len(c.states)-1]
+		st.attr = append(slices.Clone(parent.attr), attrs...)
+		return nil
+	}
 
 	defsF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
 		c.states[len(c.states)-1].inDefs = true
@@ -462,67 +469,88 @@ func init() {
 	drawFuncs["use"] = useF
 }
 
-func (cursor *IconCursor) writeText() (err error) {
+func (cursor *IconCursor) writeText(st *state) (err error) {
 	if len(cursor.fonts) == 0 {
 		return
 	}
-	text := cursor.states[len(cursor.states)-1].text
-	if len(text) > 0 {
-		attrs := cursor.states[len(cursor.states)-1].attr
-		tx := 0.0
-		ty := 0.0
-		kerning := true
-		letterSpacing := 0.0
-		fontSize := 12.0
-		var rotateList, dxList, dyList []float64
+	tx, ty := cursor.textX, cursor.textY
+	kerning := true
+	letterSpacing := 0.0
+	fontSize := 12.0
+	var rotateList, dxList, dyList []float64
 
-		for _, a := range attrs {
-			switch a.Name.Local {
-			case "x":
-				tx, err = parseFloat(a.Value, 64)
-			case "y":
-				ty, err = parseFloat(a.Value, 64)
-			case "dx":
-				dxList, err = ReadFloatList(a.Value)
-			case "dy":
-				dyList, err = ReadFloatList(a.Value)
-			case "rotate":
-				rotateList, err = ReadFloatList(a.Value)
-			case "font-kerning":
-				v := strings.ToLower(a.Value)
-				if v == "none" || v == "false" || v == "no" || v == "0" {
-					kerning = false
-				}
-			case "font-size":
-				fontSize, err = parseFloat(a.Value, 64)
-			case "letter-spacing":
-				letterSpacing, err = parseFloat(a.Value, 64)
+	for _, a := range st.attr {
+		switch a.Name.Local {
+		case "x":
+			tx, err = parseFloat(a.Value, 64)
+		case "y":
+			ty, err = parseFloat(a.Value, 64)
+		case "dx":
+			dxList, err = ReadFloatList(a.Value)
+		case "dy":
+			dyList, err = ReadFloatList(a.Value)
+		case "rotate":
+			rotateList, err = ReadFloatList(a.Value)
+		case "font-kerning":
+			v := strings.ToLower(a.Value)
+			if v == "none" || v == "false" || v == "no" || v == "0" {
+				kerning = false
 			}
-			if err != nil {
-				return err
+		case "font-size":
+			fontSize, err = parseFloat(a.Value, 64)
+		case "letter-spacing":
+			letterSpacing, err = parseFloat(a.Value, 64)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	// Positioning attributes apply once; later spans continue from the pen.
+	st.attr = slices.DeleteFunc(st.attr, func(a xml.Attr) bool {
+		switch a.Name.Local {
+		case "x", "y", "dx", "dy", "rotate":
+			return true
+		}
+		return false
+	})
+	raw := st.text
+	st.text = ""
+
+	scale := fontSize * 125 / 72 / 64 // Magic pt to pixels scaling size
+	letterSpacing *= scale
+	curStyle := st.style
+	fontIndex := min(curStyle.fontIndex, len(cursor.fonts)-1)
+
+	var allPaths rasterx.Path
+	posX, posY := tx, ty
+
+	if len(dxList) == 0 {
+		dxList = []float64{0}
+	}
+	if len(dyList) == 0 {
+		dyList = []float64{0}
+	}
+	if len(rotateList) == 0 {
+		rotateList = []float64{0}
+	}
+
+	if len(raw) > 0 {
+		// Collapse runs of white space, as xml:space="default" requires.
+		text := strings.Join(strings.Fields(raw), " ")
+		if text != "" {
+			// A span keeps one boundary space so it stays separated from its
+			// siblings; the text run itself is trimmed at its start. A trailing
+			// space only advances the pen, which is discarded at the run's end.
+			if st.name == "tspan" && raw[0] <= ' ' {
+				text = " " + text
 			}
-		}
-		scale := fontSize * 125 / 72 / 64 // Magic pt to pixels scaling size
-		letterSpacing *= scale
-		curStyle := cursor.states[len(cursor.states)-1].style
-		fontIndex := min(curStyle.fontIndex, len(cursor.fonts)-1)
-
-		var allPaths rasterx.Path
-		posX, posY := tx, ty
-
-		if len(dxList) == 0 {
-			dxList = []float64{0}
-		}
-		if len(dyList) == 0 {
-			dyList = []float64{0}
-		}
-		if len(rotateList) == 0 {
-			rotateList = []float64{0}
+			if raw[len(raw)-1] <= ' ' {
+				text += " "
+			}
 		}
 
 		dxIdx, dyIdx, rotateIdx := 0, 0, 0
 		lastGName := ""
-		text = strings.Join(strings.Fields(text), " ")
 		for i, r := range text {
 			dx := dxList[dxIdx]
 			dy := dyList[dyIdx]
@@ -556,5 +584,6 @@ func (cursor *IconCursor) writeText() (err error) {
 
 		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{curStyle, allPaths})
 	}
+	cursor.textX, cursor.textY = posX, posY
 	return
 }

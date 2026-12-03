@@ -16,6 +16,7 @@ func TestSVGText(t *testing.T) {
 	fonts := GetFonts(t)
 	SaveIconF(t, fonts, "testdata/testIcons/SimpleText.svg")
 	SaveIconF(t, fonts, "testdata/testIcons/multiFont.svg")
+	SaveIconF(t, fonts, "testdata/testIcons/simpleTspan.svg")
 }
 
 func GetFonts(t *testing.T) (fonts []Ttx) {

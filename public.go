@@ -96,9 +96,9 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 					return icon, err
 				}
 				//}
-			case "text":
+			case "text", "tspan":
 				//fmt.Printf("Read Text:'%s %d'\n", cursor.text, len(cursor.fonts))
-				err := cursor.writeText()
+				err := cursor.writeText(&cursor.states[len(cursor.states)-1])
 				if err != nil {
 					return icon, err
 				}
