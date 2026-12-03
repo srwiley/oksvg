@@ -473,6 +473,7 @@ func (cursor *IconCursor) writeText() (err error) {
 		tx := 0.0
 		ty := 0.0
 		kerning := true
+		letterSpacing := 0.0
 		fontSize := 12.0
 		var rotateList, dxList, dyList []float64
 
@@ -495,10 +496,16 @@ func (cursor *IconCursor) writeText() (err error) {
 				}
 			case "font-size":
 				fontSize, err = parseFloat(a.Value, 64)
+			case "letter-spacing":
+				letterSpacing, err = parseFloat(a.Value, 64)
 			}
 			if err != nil {
 				return err
 			}
+		}
+
+		if letterSpacing == 0.0 {
+			letterSpacing = fontSize / 20
 		}
 
 		scale := fontSize * 125 / 72 / 64
@@ -519,7 +526,7 @@ func (cursor *IconCursor) writeText() (err error) {
 
 		dxIdx, dyIdx, rotateIdx := 0, 0, 0
 
-		for _, r := range text {
+		for i, r := range text {
 			dx := dxList[dxIdx]
 			dy := dyList[dyIdx]
 			rotate := rotateList[rotateIdx]
@@ -543,6 +550,10 @@ func (cursor *IconCursor) writeText() (err error) {
 
 			posX += float64(advance.X) / 64
 			posY += float64(advance.Y) / 64
+
+			if i < len(text)-1 {
+				posX += letterSpacing
+			}
 		}
 
 		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{curStyle, allPaths})
