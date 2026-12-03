@@ -270,6 +270,17 @@ var (
 				c.grad.Points[2], err = readFraction(attr.Value)
 			case "y2":
 				c.grad.Points[3], err = readFraction(attr.Value)
+			case "href":
+				if strings.HasPrefix(attr.Value, "#") {
+					gradID := attr.Value[1:]
+					if refGrad, ok := c.icon.Grads[gradID]; ok {
+						c.grad.Points = refGrad.Points
+						c.grad.Matrix = refGrad.Matrix
+						c.grad.Units = refGrad.Units
+						c.grad.Spread = refGrad.Spread
+						c.grad.Stops = refGrad.Stops
+					}
+				}
 			default:
 				err = c.ReadGradAttr(attr)
 			}
@@ -307,6 +318,17 @@ var (
 			case "fy":
 				setFy = true
 				c.grad.Points[3], err = readFraction(attr.Value)
+			case "href":
+				if strings.HasPrefix(attr.Value, "#") {
+					gradID := attr.Value[1:]
+					if refGrad, ok := c.icon.Grads[gradID]; ok {
+						c.grad.Points = refGrad.Points
+						c.grad.Matrix = refGrad.Matrix
+						c.grad.Units = refGrad.Units
+						c.grad.Spread = refGrad.Spread
+						c.grad.Stops = refGrad.Stops
+					}
+				}
 			default:
 				err = c.ReadGradAttr(attr)
 			}
