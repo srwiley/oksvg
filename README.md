@@ -47,8 +47,8 @@ And, yes, AI is helping, although the main author is responsible for guiding the
 ## New: Text features
 
 To use the new text features of oksvg, the user must load font files in the .ttx format.
-Load each font with a call to `ParseTTX(filepathName string)` this will parse the ttx file and store the root file name minus the .ttx suffix into the Ttx.Name field.  Set the IconCursor.SetFonts = to a slice of the loaded Ttx structs. Without fonts, `<text>` and `<tspan>`
-elements are skipped. See `GetFonts` near the top of `fonts_test.go` for a simple
+Load each font with a call to `ParseTTX(filepathName string)` this will parse the ttx file and store the root file name minus the .ttx suffix into the Ttx.Name field.  Set the IconCursor.SetFonts = to a slice of the loaded Ttx structs. Without fonts, `<text>`, `<tspan>`
+and `<textPath>` elements are skipped. See `GetFonts` near the top of `fonts_test.go` for a simple
 example of loading a font set.
 
 Because oksvg does not implement CSS, the `kerning` attribute is still honoured

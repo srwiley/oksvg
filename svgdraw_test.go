@@ -175,6 +175,38 @@ func TestTestIcons(t *testing.T) {
 	}
 }
 
+func TestTextPathIcons(t *testing.T) {
+	f, err := os.Open("testdata/testfonts/luximr.ttx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	tx, err := ParseTTX(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"textPath", "emblem"} {
+		cursor := NewIconCursor()
+		cursor.SetFonts([]Ttx{tx})
+		svg, err := os.Open("testdata/testIcons/" + name + ".svg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		icon, err := cursor.ReadIconStream(svg, WarnErrorMode)
+		svg.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, h := int(icon.ViewBox.W), int(icon.ViewBox.H)
+		img := image.NewRGBA(image.Rect(0, 0, w, h))
+		raster := NewDasher(w, h, NewScannerGV(w, h, img, img.Bounds()))
+		icon.Draw(raster, 1.0)
+		if err := SaveToPngFile("testdata/"+name+".png", img); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestStrokeIcons(t *testing.T) {
 	for _, p := range []string{
 		"OpacityStrokeDashTest.svg",

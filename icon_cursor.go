@@ -22,7 +22,16 @@ type (
 		style                  PathStyle
 		attr                   []xml.Attr // Stored for some tags
 		text                   string     // Text accumulates here
+		textPath               *textPath  // Set by a <textPath> ancestor
 		inGrad, inDefs, inText bool
+	}
+
+	// textPath holds the geometry and layout attributes of a <textPath> element.
+	// spacing is accepted but has no effect: auto is treated as exact.
+	textPath struct {
+		d, href, side, method, lengthAdjust string
+		startOffset, textLength             float64
+		percent, hasTextLength              bool
 	}
 
 	// definition is used to store XML-tags of SVG source definitions data.

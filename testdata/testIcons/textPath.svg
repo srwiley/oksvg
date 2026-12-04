@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800">
+
+    <defs>
+        <path id="arc" d="M420,150 Q600,70 780,150"/>
+        <path id="wave" d="M40,380 C160,320 240,440 360,380 C480,320 560,440 680,380"/>
+        <circle id="circ" cx="170" cy="210" r="105"/>
+        <path id="arc2" d="M300,690 Q540,630 780,690"/>
+    </defs>
+
+    <rect width="800" height="800" fill="#fcfbf8"/>
+
+    <text x="40" y="50" font-size="30" fill="#1b2a4a">textPath</text>
+
+    <!-- Guide paths, stroked so the path each run follows is visible. -->
+    <g fill="none" stroke="#d7dee5" stroke-width="1.5">
+        <circle cx="170" cy="210" r="105"/>
+        <path d="M420,150 Q600,70 780,150"/>
+        <path d="M40,380 C160,320 240,440 360,380 C480,320 560,440 680,380"/>
+        <path d="M60,500 L740,500"/>
+        <path d="M110,540 C50,600 170,660 110,720"/>
+        <path d="M300,600 Q540,540 780,600"/>
+        <path d="M300,690 Q540,630 780,690"/>
+        <path d="M320,765 L540,765"/>
+        <path d="M60,765 L300,765"/>
+    </g>
+
+    <!-- href to a basic shape, text around a full circle. -->
+    <text font-size="22" fill="#2a6f97">
+        <textPath href="#circ" startOffset="0" side="right">Around the circle we go</textPath>
+    </text>
+
+    <!-- side=right reverses the path, so the run reads along the far side. -->
+    <text font-size="22" fill="#b5651d">
+        <textPath href="#arc" startOffset="0" side="right">Right side text</textPath>
+    </text>
+
+    <!-- method=stretch squishes the run to the arc length. -->
+    <text font-size="26" fill="#2e7d32">
+        <textPath href="#wave" method="stretch" spacing="auto">stretched to fit exactly along the wave</textPath>
+    </text>
+
+    <!-- textLength with lengthAdjust=spacingAndGlyphs scales the glyphs. -->
+    <text font-size="26" fill="#6a1b9a">
+        <textPath d="M60,500 L740,500" textLength="560" lengthAdjust="spacingAndGlyphs">textLength forces the total advance</textPath>
+    </text>
+
+    <!-- d attribute on a vertical curve: glyphs rotate with the tangent. -->
+    <text font-size="18" fill="#c2185b">
+        <textPath d="M110,540 C50,600 170,660 110,720">d attribute</textPath>
+    </text>
+
+    <!-- path is the deprecated alias of d. -->
+    <text font-size="24" fill="#00695c">
+        <textPath path="M300,600 Q540,540 780,600">path alias</textPath>
+    </text>
+
+    <!-- xlink:href legacy fallback. -->
+    <text font-size="24" fill="#37474f">
+        <textPath xlink:href="#arc2" startOffset="0">xlink href</textPath>
+    </text>
+
+    <!-- A valid prefix before a parse error is used as is. -->
+    <text font-size="20" fill="#5d4037">
+        <textPath d="M320,765 L540,765 X99">valid prefix</textPath>
+    </text>
+
+    <!-- Negative startOffset drops the glyphs before the path start. -->
+    <text font-size="20" fill="#455a64">
+        <textPath d="M60,765 L300,765" startOffset="-40">negative offset</textPath>
+    </text>
+
+    <!-- Empty d with no href, and startOffset past 100%: neither renders. -->
+    <text font-size="20" fill="#000000">
+        <textPath d="">empty d renders nothing</textPath>
+        <textPath d="M60,60 L200,60" startOffset="150%">past the end renders nothing</textPath>
+    </text>
+
+</svg>

@@ -15,6 +15,18 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
+const (
+	// fontScale converts an SVG font-size into the units the glyph outlines are
+	// built in: the 90 dpi to 72 pt ratio oksvg has always used, over the
+	// fixed.Int26_6 sub-pixel resolution of the font tables.
+	fontScale = 125.0 / 72.0 / 64.0
+
+	// textPath attribute values that change layout.
+	sideRight     = "right"
+	methodStretch = "stretch"
+	adjustGlyphs  = "spacingandglyphs"
+)
+
 // svgFunc defines function interface to use as drawing implementation.
 type svgFunc func(c *IconCursor, attrs []xml.Attr) error
 
@@ -36,9 +48,13 @@ var (
 		"title":          titleF,
 		"text":           textF,
 		"tspan":          tSpanF,
+		"textPath":       textPathF,
 		"linearGradient": linearGradientF,
 		"radialGradient": radialGradientF,
 	}
+
+	// textPathShapes holds the draw functions a <textPath> href may reference.
+	textPathShapes = map[string]svgFunc{}
 
 	svgF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
 		c.icon.ViewBox.X = 0
@@ -237,6 +253,61 @@ var (
 		// Inherit the parent's text attributes, overridden by the span's own.
 		st := &c.states[len(c.states)-1]
 		st.attr = append(slices.Clone(parent.attr), attrs...)
+		return nil
+	}
+
+	textPathF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
+		// Flush the parent's pending text so the path run starts on its own.
+		parent := &c.states[len(c.states)-2]
+		if err := c.writeText(parent); err != nil {
+			return err
+		}
+		// Inherit the parent's text attributes, overridden by the path's own.
+		st := &c.states[len(c.states)-1]
+		st.attr = append(slices.Clone(parent.attr), attrs...)
+		tp := &textPath{side: "left", method: "align", lengthAdjust: "spacing"}
+		var d, path string
+		var err error
+		for _, a := range attrs {
+			switch a.Name.Local {
+			case "d":
+				d = a.Value
+			case "path":
+				path = a.Value
+			case "href":
+				// href takes precedence over the legacy xlink:href.
+				if a.Name.Space == "" || tp.href == "" {
+					tp.href = a.Value
+				}
+			case "startOffset":
+				v := strings.TrimSpace(a.Value)
+				if num, ok := strings.CutSuffix(v, "%"); ok {
+					tp.startOffset, err = parseFloat(num, 64)
+					tp.percent = true
+				} else {
+					tp.startOffset, err = parseFloat(v, 64)
+				}
+			case "side":
+				tp.side = strings.ToLower(strings.TrimSpace(a.Value))
+			case "method":
+				tp.method = strings.ToLower(strings.TrimSpace(a.Value))
+			case "textLength":
+				tp.textLength, err = parseFloat(a.Value, 64)
+				tp.hasTextLength = true
+			case "lengthAdjust":
+				tp.lengthAdjust = strings.ToLower(strings.TrimSpace(a.Value))
+			}
+			if err != nil {
+				return err
+			}
+		}
+		// d is the SVG 2 name; path is its deprecated alias.
+		if d != "" {
+			tp.d = d
+		} else {
+			tp.d = path
+		}
+		st.textPath = tp
 		return nil
 	}
 
@@ -458,6 +529,10 @@ func init() {
 	// avoids cyclical static declaration
 	// called on package initialization
 	drawFuncs["use"] = useF
+	// textPathShapes resolves the basic shapes a <textPath> href may reference.
+	for _, tag := range []string{"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"} {
+		textPathShapes[tag] = drawFuncs[tag]
+	}
 }
 
 func (cursor *IconCursor) writeText(st *state) (err error) {
@@ -507,7 +582,7 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 	raw := st.text
 	st.text = ""
 
-	scale := fontSize * 125 / 72 / 64 // Magic pt to pixels scaling size
+	scale := fontSize * fontScale
 	letterSpacing *= scale
 	curStyle := st.style
 	fontIndex := min(curStyle.fontIndex, len(cursor.fonts)-1)
@@ -537,6 +612,11 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 			}
 			if raw[len(raw)-1] <= ' ' {
 				text += " "
+			}
+			if st.textPath != nil {
+				cursor.writeTextPath(st, text, scale, letterSpacing, kerning, fontIndex)
+				cursor.textX, cursor.textY = posX, posY
+				return
 			}
 		}
 
@@ -577,4 +657,220 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 	}
 	cursor.textX, cursor.textY = posX, posY
 	return
+}
+func (c *IconCursor) textPathGeometry(tp *textPath) rasterx.Path {
+	if tp.d != "" {
+		pc := &PathCursor{ErrorMode: c.ErrorMode}
+		// A valid prefix before an error is used as is; only a path with no
+		// segments at all falls back to the referenced element.
+		if err := pc.CompilePath(tp.d); err == nil || len(pc.Path) > 0 {
+			return pc.Path
+		}
+	}
+	if !strings.HasPrefix(tp.href, "#") {
+		return nil
+	}
+	defs, ok := c.icon.Defs[tp.href[1:]]
+	if !ok {
+		return nil
+	}
+	// The shape functions read only the embedded PathCursor, so share the
+	// parent's icon rather than allocating a fresh one with unused maps.
+	pc := &IconCursor{PathCursor: PathCursor{ErrorMode: c.ErrorMode}, icon: c.icon}
+	for _, def := range defs {
+		if def.Tag == "endg" {
+			continue
+		}
+		if df, ok := textPathShapes[def.Tag]; ok {
+			df(pc, def.Attrs)
+		}
+		break
+	}
+	return pc.Path
+}
+
+// pathPoint is a point on a flattened path with its distance from the start.
+type pathPoint struct {
+	x, y, dist float64
+}
+
+// flattenPath approximates a path with a polyline and cumulative arc lengths.
+func flattenPath(p rasterx.Path) []pathPoint {
+	pts := make([]pathPoint, 0, len(p))
+	dist := 0.0
+	var cur, start [2]float64
+	add := func(x, y float64) {
+		if n := len(pts); n > 0 {
+			dist += math.Hypot(x-pts[n-1].x, y-pts[n-1].y)
+		}
+		pts = append(pts, pathPoint{x, y, dist})
+	}
+	f := func(i int) float64 { return float64(p[i]) / 64 }
+	for i := 0; i < len(p); {
+		switch rasterx.PathCommand(p[i]) {
+		case rasterx.PathMoveTo:
+			cur = [2]float64{f(i + 1), f(i + 2)}
+			start = cur
+			add(cur[0], cur[1])
+			i += 3
+		case rasterx.PathLineTo:
+			cur = [2]float64{f(i + 1), f(i + 2)}
+			add(cur[0], cur[1])
+			i += 3
+		case rasterx.PathQuadTo:
+			c := [2]float64{f(i + 1), f(i + 2)}
+			e := [2]float64{f(i + 3), f(i + 4)}
+			n := curveSteps(cur, c, e)
+			for s := 1; s <= n; s++ {
+				t := float64(s) / float64(n)
+				u := 1 - t
+				add(u*u*cur[0]+2*u*t*c[0]+t*t*e[0], u*u*cur[1]+2*u*t*c[1]+t*t*e[1])
+			}
+			cur = e
+			i += 5
+		case rasterx.PathCubicTo:
+			c1 := [2]float64{f(i + 1), f(i + 2)}
+			c2 := [2]float64{f(i + 3), f(i + 4)}
+			e := [2]float64{f(i + 5), f(i + 6)}
+			n := curveSteps(cur, c1, c2, e)
+			for s := 1; s <= n; s++ {
+				t := float64(s) / float64(n)
+				u := 1 - t
+				add(u*u*u*cur[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*e[0],
+					u*u*u*cur[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*e[1])
+			}
+			cur = e
+			i += 7
+		case rasterx.PathClose:
+			cur = start
+			add(cur[0], cur[1])
+			i++
+		default:
+			i++
+		}
+	}
+	return pts
+}
+
+// curveSteps returns a flattening step count proportional to the control polygon length.
+func curveSteps(pts ...[2]float64) int {
+	ln := 0.0
+	for i := 1; i < len(pts); i++ {
+		ln += math.Hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1])
+	}
+	return int(math.Min(math.Max(ln/2, 4), 100))
+}
+
+// reversePath returns pts reversed, with distances measured from the new start.
+func reversePath(pts []pathPoint) []pathPoint {
+	total := pts[len(pts)-1].dist
+	out := make([]pathPoint, len(pts))
+	for i, p := range pts {
+		out[len(pts)-1-i] = pathPoint{p.x, p.y, total - p.dist}
+	}
+	return out
+}
+
+// pointAt returns the position and unit tangent at distance d along pts.
+func pointAt(pts []pathPoint, d float64) (x, y, tx, ty float64) {
+	if len(pts) < 2 {
+		if len(pts) == 1 {
+			return pts[0].x, pts[0].y, 1, 0
+		}
+		return 0, 0, 1, 0
+	}
+	lo, hi := 1, len(pts)-1
+	for lo < hi {
+		mid := (lo + hi) / 2
+		if pts[mid].dist < d {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	a, b := pts[lo-1], pts[lo]
+	t := 0.0
+	if seg := b.dist - a.dist; seg > 0 {
+		t = (d - a.dist) / seg
+	}
+	x, y = a.x+t*(b.x-a.x), a.y+t*(b.y-a.y)
+	dx, dy := b.x-a.x, b.y-a.y
+	if l := math.Hypot(dx, dy); l > 0 {
+		tx, ty = dx/l, dy/l
+	} else {
+		tx = 1
+	}
+	return
+}
+
+// writeTextPath lays a text run along the path of a <textPath> element.
+func (cursor *IconCursor) writeTextPath(st *state, text string, scale, letterSpacing float64,
+	kerning bool, fontIndex int) {
+	tp := st.textPath
+	pts := flattenPath(cursor.textPathGeometry(tp))
+	if len(pts) < 2 {
+		return
+	}
+	if tp.side == sideRight {
+		pts = reversePath(pts)
+	}
+	total := pts[len(pts)-1].dist
+	start := tp.startOffset
+	if tp.percent {
+		start *= total / 100
+	}
+	font := &cursor.fonts[fontIndex]
+
+	// Advance widths in user units, and the run's total advance.
+	runes := []rune(text)
+	adv := make([]float64, len(runes))
+	sum := 0.0
+	for i, r := range runes {
+		if g, ok := font.GlyphForRune(r); ok {
+			adv[i] = float64(g.Width) / 64 * scale
+		}
+		sum += adv[i]
+	}
+	sum += letterSpacing * float64(len(adv)-1)
+
+	// textLength forces the run's total advance; stretch fits it to the path.
+	glyphScale, gap := 1.0, letterSpacing
+	if tp.hasTextLength && sum > 0 {
+		if tp.lengthAdjust == adjustGlyphs {
+			glyphScale = tp.textLength / sum
+		} else if n := len(adv) - 1; n > 0 {
+			gap += (tp.textLength - sum) / float64(n)
+		}
+	}
+	if tp.method == methodStretch && sum > 0 {
+		glyphScale *= (total - start) / sum
+	}
+
+	var allPaths rasterx.Path
+	pen := start
+	lastGName := ""
+	for i, r := range runes {
+		a := adv[i] * glyphScale
+		d := pen + a/2
+		pen += a + gap*glyphScale
+		if d > total {
+			break // the rest of the run lies past the end of the path
+		}
+		if d < 0 {
+			continue
+		}
+		px, py, tx, ty := pointAt(pts, d)
+		// Back the glyph up by half its advance so its midpoint sits on d.
+		px -= a / 2 * tx
+		py -= a / 2 * ty
+		angle := math.Atan2(ty, tx)
+		m := rasterx.Identity.Translate(px, py).Rotate(angle).
+			Scale(scale*glyphScale, scale)
+		gname, p, _ := font.RuneToPaths(r, lastGName, m, kerning)
+		lastGName = gname
+		allPaths = append(allPaths, p...)
+	}
+	if len(allPaths) > 0 {
+		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{st.style, allPaths})
+	}
 }

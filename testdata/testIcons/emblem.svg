@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+
+    <defs>
+        <path id="ring" d="M400,720 A320,320 0 1 1 400,80 A320,320 0 1 1 400,720"/>
+    </defs>
+
+    <!-- Sky disc behind the ranges. -->
+    <circle cx="400" cy="400" r="250" fill="#dce8f2"/>
+
+    <!-- Farthest range, purple. -->
+    <polygon fill="#7b6ca8" points="160,470 200,400 270,340 340,395 410,330 480,390 560,345 620,405 640,470"/>
+    <polygon fill="#ffffff" points="250,362 270,340 292,360 282,368 270,358 258,368"/>
+    <polygon fill="#ffffff" points="390,352 410,330 432,350 422,358 410,348 398,358"/>
+    <polygon fill="#ffffff" points="540,367 560,345 582,365 572,373 560,363 548,373"/>
+
+    <!-- Middle range, green. -->
+    <polygon fill="#4e8a5a" points="181,520 230,450 300,395 370,455 440,400 510,450 580,405 619,520"/>
+    <polygon fill="#ffffff" points="280,417 300,395 322,415 312,423 300,413 288,423"/>
+    <polygon fill="#ffffff" points="420,422 440,400 462,420 452,428 440,418 428,428"/>
+    <polygon fill="#ffffff" points="560,427 580,405 602,425 592,433 580,423 568,433"/>
+
+    <!-- Nearest range, warm yellow. -->
+    <polygon fill="#e8b64c" points="227,580 280,500 340,440 400,505 460,455 520,510 573,580"/>
+    <polygon fill="#ffffff" points="320,462 340,440 362,460 352,468 340,458 328,468"/>
+    <polygon fill="#ffffff" points="440,477 460,455 482,475 472,483 460,473 448,483"/>
+
+    <!-- Text around the outside, starting at the bottom so the run is centred at the top. -->
+    <text font-size="95" fill="#1b2a4a">
+        <textPath href="#ring" startOffset="20.31" textLength="1970" lengthAdjust="spacing">Embassy of the United States of America</textPath>
+    </text>
+
+</svg>
