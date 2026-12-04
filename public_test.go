@@ -8,7 +8,6 @@ import (
 
 	. "github.com/srwiley/oksvg"
 	. "github.com/srwiley/rasterx"
-	// . "github.com/srwiley/scanFT"
 )
 
 func ReadIconSet(folder string, paths []string) (icons []*SvgIcon) {
@@ -29,13 +28,8 @@ func BenchmarkLandscapeIcons(b *testing.B) {
 		beachIcons = ReadIconSet("testdata/landscapeIcons/", beachIconNames)
 		w, h       = int(beachIcons[0].ViewBox.W), int(beachIcons[0].ViewBox.H)
 		img        = image.NewRGBA(image.Rect(0, 0, w, h))
-		//source     = image.NewUniform(color.NRGBA{0, 0, 0, 255})
-		scannerGV = NewScannerGV(w, h, img, img.Bounds())
-		raster    = NewDasher(w, h, scannerGV)
-
-		//	painter   = NewRGBAPainter(img)
-		//	scannerFT = NewScannerFT(w, h, painter)
-		//	raster    = NewDasher(w, h, scannerFT)
+		scannerGV  = NewScannerGV(w, h, img, img.Bounds())
+		raster     = NewDasher(w, h, scannerGV)
 	)
 
 	for b.Loop() {
@@ -68,10 +62,6 @@ func BenchmarkSportsIcons(b *testing.B) {
 		img2        = image.NewRGBA(image.Rect(0, 0, w2, h2))
 		scannerGV2  = NewScannerGV(w2, h2, img2, image.Rect(0, 0, w2, h2))
 		raster2     = NewDasher(w2, h2, scannerGV2)
-
-		//	painter2   = NewRGBAPainter(img2)
-		//	scannerFT2 = NewScannerFT(w2, h2, painter2)
-		//	raster2    = NewDasher(w2, h2, scannerFT2)
 	)
 
 	for b.Loop() {

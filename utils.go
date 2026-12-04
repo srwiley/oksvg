@@ -1,7 +1,5 @@
 // Copyright 2017 The oksvg Authors. All rights reserved.
 // created: 2/12/2017 by S.R.Wiley
-//
-// utils.go implements translation of an SVG2.0 path into a rasterx Path.
 
 package oksvg
 
@@ -156,12 +154,6 @@ func readFraction(v string) (f float64, err error) {
 	}
 	f, err = parseFloat(v, 64)
 	f /= d
-	// Is this is an unnecessary restriction? For now fractions can be all values not just in the range [0,1]
-	// if f > 1 {
-	// 	f = 1
-	// } else if f < 0 {
-	// 	f = 0
-	// }
 	return
 }
 

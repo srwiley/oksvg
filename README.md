@@ -41,7 +41,20 @@ oksvg also requires the rasterx package located here:
 ### OKSVG update:
 After a four year hiatus an updated version of OKSVG has been released on 11/2026.
 Several bug fixes and enhancements were made (see Monad pull request),
-as well as limited support for the text tag. This feature is still being developed.
+as well as limited support for the text. This feature is still being developed.
+And, yes, AI is helping, although the main author is responsible for guiding the prompts and reviewing every commit.
+
+## New: Text features
+
+To use the new text features of oksvg, the user must load font files in the .ttx format.
+Load each font with a call to `ParseTTX(filepathName string)` this will parse the ttx file and store the root file name minus the .ttx suffix into the Ttx.Name field.  Set the IconCursor.SetFonts = to a slice of the loaded Ttx structs. Without fonts, `<text>` and `<tspan>`
+elements are skipped. See `GetFonts` near the top of `fonts_test.go` for a simple
+example of loading a font set.
+
+Because oksvg does not implement CSS, the `kerning` attribute is still honoured
+rather than the CSS `font-kerning` property. The non-standard `font-name` attribute
+is also supported, giving explicit control over which loaded font is used: its value
+is matched against `Ttx.Name`, and the matching font is used within that element. An unknown name falls back to the first loaded font.
 
 
 

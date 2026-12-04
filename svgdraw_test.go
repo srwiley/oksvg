@@ -84,12 +84,6 @@ func DrawIcon(t *testing.T, iconPath string) image.Image {
 	w, h := int(icon.ViewBox.W), int(icon.ViewBox.H)
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 
-	// Uncomment the next three lines and comment the three after to use ScannerFT
-	//	painter := scanFT.NewRGBAPainter(img)
-	//	scannerFT := scanFT.NewScannerFT(w, h, painter)
-	//	raster := NewDasher(w, h, scannerFT)
-	//tb := img.Bounds()
-	//tb.Max.X /= 2
 	scannerGV := NewScannerGV(w, h, img, img.Bounds())
 	raster := NewDasher(w, h, scannerGV)
 	icon.Draw(raster, 1.0)

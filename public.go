@@ -1,7 +1,5 @@
 // Copyright 2017 The oksvg Authors. All rights reserved.
 // created: 2/12/2017 by S.R.Wiley
-//
-// utils.go implements translation of an SVG2.0 path into a rasterx Path.
 
 package oksvg
 
@@ -73,9 +71,6 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 			if err != nil {
 				return icon, err
 			}
-			// if se.Name.Local == "style" && state.inDefs {
-			// 	cursor.states[len(cursor.states)-1].inDefsStyle = true
-			// }
 		case xml.EndElement:
 			switch se.Name.Local {
 			case "g":
@@ -87,17 +82,13 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 			case "title":
 				icon.Titles = append(icon.Titles, state.text)
 			case "desc":
-				//cursor.states[len(cursor.states)-1].inDescText = false
 				icon.Descriptions = append(icon.Descriptions, state.text)
 			case "style":
-				//if state.inStyle {
 				icon.classes, err = parseClasses(state.text)
 				if err != nil {
 					return icon, err
 				}
-				//}
 			case "text", "tspan":
-				//fmt.Printf("Read Text:'%s %d'\n", cursor.text, len(cursor.fonts))
 				err := cursor.writeText(&cursor.states[len(cursor.states)-1])
 				if err != nil {
 					return icon, err
@@ -107,34 +98,11 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 					cursor.icon.Defs[cursor.currentDef[0].ID] = cursor.currentDef
 					cursor.currentDef = make([]definition, 0)
 				}
-				//case "radialGradient", "linearGradient":
-				//cursor.states[len(cursor.states)-1].inGrad = false
 			}
 			// pop state
 			cursor.states = cursor.states[:len(cursor.states)-1]
 		case xml.CharData:
 			cursor.states[len(cursor.states)-1].text += string(se)
-			// switch {
-			// case state.inTitleText:
-			// 	fallthrough
-			// case state.inText:
-			// 	fallthrough
-			// case state.inDescText:
-			// 	fallthrough
-			// case state.inDefsStyle:
-			// }
-			// if cursor.states[len(cursor.states)-1].inTitleText {
-			// 	icon.Titles[len(icon.Titles)-1] += string(se)
-			// }
-			// if cursor.states[len(cursor.states)-1].inText {
-			// 	cursor.text += string(se)
-			// }
-			// if cursor.states[len(cursor.states)-1].inDescText {
-			// 	icon.Descriptions[len(icon.Descriptions)-1] += string(se)
-			// }
-			// if cursor.states[len(cursor.states)-1].inDefsStyle {
-			// 	classInfo = string(se)
-			// }
 		}
 	}
 	return icon, nil
@@ -161,15 +129,6 @@ func ReadReplacingCurrentColor(stream io.Reader, currentColor string, errMode ..
 
 	return icon, nil
 }
-
-// ReadIcon reads the Icon from the named file.
-// This only supports a sub-set of SVG, but is enough to draw many icons.
-// If errMode is provided, the first value determines if the icon ignores, errors out, or logs a warning
-// if it does not handle an element found in the icon file.
-// Ignore warnings is the default if no ErrorMode value is provided.
-// func ReadIcon(iconFile string, errMode ...ErrorMode) (*SvgIcon, error) {
-// 	return ReadIconF(iconFile, nil, errMode...)
-// }
 
 // ReadIcon reads the Icon from the named file.
 // This only supports a sub-set of SVG, but is enough to draw many icons.
@@ -354,115 +313,3 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 		readHSL,
 	)
 }
-
-// ParseSVGColor parses an SVG color string in all forms
-// including all SVG1.1 names, obtained from the image.colornames package
-// func ParseSVGColorO(colorStr string) (color.Color, error) {
-// 	// _, _, _, a := curColor.RGBA()
-// 	v := strings.ToLower(colorStr)
-// 	if strings.HasPrefix(v, "url") { // We are not handling urls
-// 		// and gradients and stuff at this point
-// 		return color.NRGBA{0, 0, 0, 255}, nil
-// 	}
-// 	switch v {
-// 	case "none", "":
-// 		// nil signals that the function (fill or stroke) is off;
-// 		// not the same as black
-// 		return nil, nil
-// 	default:
-// 		cn, ok := colornames.Map[v]
-// 		if ok {
-// 			r, g, b, a := cn.RGBA()
-// 			return color.NRGBA{uint8(r), uint8(g), uint8(b), uint8(a)}, nil
-// 		}
-// 	}
-// 	cStr := strings.TrimPrefix(colorStr, "rgb(")
-// 	if cStr != colorStr {
-// 		cStr := strings.TrimSuffix(cStr, ")")
-// 		vals := strings.Split(cStr, ",")
-// 		if len(vals) != 3 {
-// 			return color.NRGBA{}, errParamMismatch
-// 		}
-// 		var cvals [3]uint8
-// 		var err error
-// 		for i := range cvals {
-// 			cvals[i], err = parseColorValue(vals[i])
-// 			if err != nil {
-// 				return nil, err
-// 			}
-// 		}
-// 		return color.NRGBA{cvals[0], cvals[1], cvals[2], 0xFF}, nil
-// 	}
-
-// 	cStr = strings.TrimPrefix(colorStr, "hsl(")
-// 	if cStr != colorStr {
-// 		cStr := strings.TrimSuffix(cStr, ")")
-// 		vals := strings.Split(cStr, ",")
-// 		if len(vals) != 3 {
-// 			return color.NRGBA{}, errParamMismatch
-// 		}
-
-// 		H, err := strconv.ParseInt(strings.TrimSpace(vals[0]), 10, 64)
-// 		if err != nil {
-// 			return color.NRGBA{}, fmt.Errorf("invalid hue in hsl: '%s' (%s)", vals[0], err)
-// 		}
-
-// 		S, err := strconv.ParseFloat(strings.TrimSpace(vals[1][:len(vals[1])-1]), 64)
-// 		if err != nil {
-// 			return color.NRGBA{}, fmt.Errorf("invalid saturation in hsl: '%s' (%s)", vals[1], err)
-// 		}
-// 		S = S / 100
-
-// 		L, err := strconv.ParseFloat(strings.TrimSpace(vals[2][:len(vals[2])-1]), 64)
-// 		if err != nil {
-// 			return color.NRGBA{}, fmt.Errorf("invalid lightness in hsl: '%s' (%s)", vals[2], err)
-// 		}
-// 		L = L / 100
-
-// 		C := (1 - math.Abs((2*L)-1)) * S
-// 		X := C * (1 - math.Abs(math.Mod((float64(H)/60), 2)-1))
-// 		m := L - C/2
-
-// 		var rp, gp, bp float64
-// 		if H < 60 {
-// 			rp, gp, bp = float64(C), float64(X), float64(0)
-// 		} else if H < 120 {
-// 			rp, gp, bp = float64(X), float64(C), float64(0)
-// 		} else if H < 180 {
-// 			rp, gp, bp = float64(0), float64(C), float64(X)
-// 		} else if H < 240 {
-// 			rp, gp, bp = float64(0), float64(X), float64(C)
-// 		} else if H < 300 {
-// 			rp, gp, bp = float64(X), float64(0), float64(C)
-// 		} else {
-// 			rp, gp, bp = float64(C), float64(0), float64(X)
-// 		}
-
-// 		r, g, b := math.Round((rp+m)*255), math.Round((gp+m)*255), math.Round((bp+m)*255)
-// 		if r > 255 {
-// 			r = 255
-// 		}
-// 		if g > 255 {
-// 			g = 255
-// 		}
-// 		if b > 255 {
-// 			b = 255
-// 		}
-
-// 		return color.NRGBA{
-// 			uint8(r),
-// 			uint8(g),
-// 			uint8(b),
-// 			0xFF,
-// 		}, nil
-// 	}
-
-// 	if colorStr[0] == '#' {
-// 		r, g, b, err := ParseSVGColorNum(colorStr)
-// 		if err != nil {
-// 			return nil, err
-// 		}
-// 		return color.NRGBA{r, g, b, 0xFF}, nil
-// 	}
-// 	return nil, errParamMismatch
-// }

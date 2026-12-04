@@ -1,6 +1,5 @@
 // Copyright 2017 The oksvg Authors. All rights reserved.
 // created: 2/12/2017 by S.R.Wiley
-//
 
 package oksvg
 
@@ -334,23 +333,31 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 				break
 			}
 		}
+	case "color":
+		col, err := ParseSVGColor(v)
+		if err != nil {
+			return err
+		}
+		if col != nil {
+			curStyle.currentColor = col
+		}
 	case "transform":
 		m, err := c.parseTransform(v)
 		if err != nil {
 			return err
 		}
 		curStyle.mAdder.M = m
-		//case "font-family":
-		//curStyle.FontFamily = v
-		//case "font-kerning":
-		//curStyle.FontKerning = true
-		// if v == "false" || v == "no" || v == "0" {
-		// 	curStyle.FontKerning = false
-		// }
-		//case "font-size":
-		//curStyle.FontSize = v
 	}
 	return nil
+}
+
+// parseStopColor parses a stop-color value, resolving currentColor to the
+// inherited color property.
+func (c *IconCursor) parseStopColor(v string) (color.Color, error) {
+	if strings.EqualFold(strings.TrimSpace(v), "currentColor") {
+		return c.states[len(c.states)-1].style.currentColor, nil
+	}
+	return ParseSVGColor(v)
 }
 
 func (c *IconCursor) readStartElement(se xml.StartElement) (err error) {

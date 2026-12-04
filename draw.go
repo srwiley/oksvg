@@ -1,7 +1,5 @@
 // Copyright 2017 The oksvg Authors. All rights reserved.
 // created: 2/12/2017 by S.R.Wiley
-//
-// utils.go implements translation of an SVG2.0 path into a rasterx Path.
 
 package oksvg
 
@@ -214,21 +212,17 @@ var (
 	}
 
 	descF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
-		//c.states[len(c.states)-1].inDesc = true
 		c.icon.Descriptions = append(c.icon.Descriptions, "")
 		return nil
 	}
 
 	titleF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
-		//c.states[len(c.states)-1].inTitle = true
 		c.icon.Titles = append(c.icon.Titles, "")
 		return nil
 	}
 
 	textF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
-		// write out any current text
 		c.states[len(c.states)-1].inText = true
-		//c.text = ""
 		c.states[len(c.states)-1].attr = attrs
 		c.textX, c.textY = 0, 0
 		return nil
@@ -252,7 +246,6 @@ var (
 	}
 
 	styleF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
-		//c.states[len(c.states)-1].inStyle = true
 		return nil
 	}
 
@@ -371,15 +364,13 @@ var (
 						value := strings.TrimSpace(keyValue[1])
 						switch key {
 						case "stop-color":
-							//todo: add current color inherit
-							stop.StopColor, err = ParseSVGColor(value)
+							stop.StopColor, err = c.parseStopColor(value)
 						case "stop-opacity":
 							stop.Opacity, err = parseFloat(value, 64)
 						}
 					}
 				case "stop-color":
-					//todo: add current color inherit
-					stop.StopColor, err = ParseSVGColor(attr.Value)
+					stop.StopColor, err = c.parseStopColor(attr.Value)
 				case "stop-opacity":
 					stop.Opacity, err = parseFloat(attr.Value, 64)
 				}
