@@ -316,3 +316,59 @@ func TestHSL(t *testing.T) {
 		return
 	}
 }
+
+// drawSVG renders an SVG document given as a string at the size of its view box.
+func drawSVG(t *testing.T, src string) image.Image {
+	t.Helper()
+	icon, err := ReadIconStream(strings.NewReader(src), StrictErrorMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, h := int(icon.ViewBox.W), int(icon.ViewBox.H)
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	scanner := NewScannerGV(w, h, img, img.Bounds())
+	icon.Draw(NewDasher(w, h, scanner), 1.0)
+	return img
+}
+
+func TestFillRule(t *testing.T) {
+	// ScannerGV always fills nonzero, so the rule is checked on the parsed style. A scanner
+	// that supports both rules, such as scanFT, reads it from there.
+	for _, tc := range []struct {
+		attr    string
+		nonZero bool
+	}{
+		{"", true}, // nonzero is the SVG default
+		{`fill-rule="nonzero"`, true},
+		{`fill-rule="evenodd"`, false},
+		{`style="fill-rule:evenodd"`, false},
+	} {
+		src := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path %s d="M0 0H10V10z"/></svg>`, tc.attr)
+		icon, err := ReadIconStream(strings.NewReader(src), StrictErrorMode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := icon.SVGPaths[0].UseNonZeroWinding; got != tc.nonZero {
+			t.Errorf("%q: nonzero winding = %v, want %v", tc.attr, got, tc.nonZero)
+		}
+	}
+}
+
+func TestMiterLimit(t *testing.T) {
+	// The join at (50,100) is so sharp that its miter is 18 times the half width. That exceeds
+	// the default limit of 4, so the join is bevelled and the miter tip stays empty.
+	const wedge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 300"><path %s fill="none" stroke="black" stroke-width="10" d="M40 280L50 100L60 280"/></svg>`
+	for _, tc := range []struct {
+		attr string
+		tip  bool
+	}{
+		{"", false},
+		{`stroke-miterlimit="20"`, true},
+	} {
+		img := drawSVG(t, fmt.Sprintf(wedge, tc.attr))
+		_, _, _, a := img.At(50, 30).RGBA()
+		if tip := a != 0; tip != tc.tip {
+			t.Errorf("%q: miter tip drawn = %v, want %v", tc.attr, tip, tc.tip)
+		}
+	}
+}
