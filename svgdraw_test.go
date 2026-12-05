@@ -421,3 +421,30 @@ func TestDefaultStyleSpec(t *testing.T) {
 		t.Errorf("default stroke width covered %d of 65535, want one pixel", cover)
 	}
 }
+
+func TestColorEdgeCases(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want color.NRGBA
+	}{
+		{"hsl(-120, 100%, 50%)", color.NRGBA{0, 0, 255, 255}}, // the same hue as 240
+		{"hsl(480, 100%, 50%)", color.NRGBA{0, 255, 0, 255}},  // the same hue as 120
+		{"rgb(-10, 300, 0)", color.NRGBA{0, 255, 0, 255}},
+		{"rgb(150%, 0%, 0% )", color.NRGBA{255, 0, 0, 255}},
+	} {
+		c, err := ParseSVGColor(tc.in)
+		if err != nil {
+			t.Errorf("%s: %v", tc.in, err)
+			continue
+		}
+		if got := c.(color.NRGBA); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.in, got, tc.want)
+		}
+	}
+	// Malformed values are errors, not panics.
+	for _, in := range []string{"rgb(,0,0)", "rgba(0,0,0,)", "hsl(0,,50%)", "hsl(0,100%,)"} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}

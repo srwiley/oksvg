@@ -19,18 +19,19 @@ import (
 var unitSuffixes = []string{"cm", "mm", "px", "pt"}
 
 func parseColorValue(v string) (uint8, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, errParamMismatch
+	}
 	if v[len(v)-1] == '%' {
 		n, err := strconv.ParseFloat(strings.TrimSpace(v[:len(v)-1]), 64)
 		if err != nil {
 			return 0, err
 		}
-		return uint8(n * 0xFF / 100), nil
+		return uint8(max(0, min(100, n)) * 0xFF / 100), nil
 	}
-	n, err := strconv.Atoi(strings.TrimSpace(v))
-	if n > 255 {
-		n = 255
-	}
-	return uint8(n), err
+	n, err := strconv.Atoi(v)
+	return uint8(max(0, min(255, n))), err
 }
 
 // parseColorAlpha parses an SVG alpha value, either a number in the range 0 to 1
