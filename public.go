@@ -44,6 +44,8 @@ func (c *IconCursor) SetFonts(fonts []Ttx) {
 // ReadIconStream reads the Icon from the stream using the cursor
 func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode) (*SvgIcon, error) {
 	icon := cursor.icon
+	cursor.activeUses = nil
+	cursor.useExpansions = 0
 	if len(errMode) > 0 {
 		cursor.ErrorMode = errMode[0]
 	}
