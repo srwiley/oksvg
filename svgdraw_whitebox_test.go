@@ -135,3 +135,13 @@ func TestMalformedClassFillKeepsTheInheritedFill(t *testing.T) {
 		t.Errorf("fill %v, want the inherited %v", got, want)
 	}
 }
+
+func TestMalformedStopColorBeforeAnotherPropertyIsAnError(t *testing.T) {
+	// The stop-opacity after the malformed stop-color must not hide its error.
+	src := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+<defs><linearGradient id="g"><stop offset="0" style="stop-color:rgb(1,2);stop-opacity:0.5"/></linearGradient></defs>
+<rect fill="url(#g)" width="5" height="5"/></svg>`
+	if _, err := ReadIconStream(strings.NewReader(src), StrictErrorMode); err == nil {
+		t.Error("no error for a malformed stop-color followed by stop-opacity")
+	}
+}
