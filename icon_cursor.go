@@ -228,9 +228,11 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 			curStyle.fillerColor = gradient
 			break
 		}
-		var err error
-		curStyle.fillerColor, err = ParseSVGColor(v)
-		return err
+		col, err := ParseSVGColor(v)
+		if err != nil {
+			return err
+		}
+		curStyle.fillerColor = col
 	case "fill-rule":
 		switch v {
 		case "nonzero":
