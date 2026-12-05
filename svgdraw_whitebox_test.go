@@ -2,7 +2,11 @@
 // created: 2018 by S.R.Wiley
 package oksvg
 
-import "testing"
+import (
+	"image/color"
+	"strings"
+	"testing"
+)
 
 func TestReadFloat(t *testing.T) {
 	c := new(PathCursor)
@@ -114,5 +118,30 @@ func TestPathCursorScientificNotation(t *testing.T) {
 		if err := c.CompilePath(d); err != nil {
 			t.Errorf("CompilePath(%q) returned error: %v", d, err)
 		}
+	}
+}
+
+func TestMalformedClassFillKeepsTheInheritedFill(t *testing.T) {
+	// The class rule's colour is malformed, so the rect keeps the fill of its group.
+	src := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+<style>.c { fill: rgb(1,2) }</style>
+<g fill="red"><rect class="c" width="5" height="5"/></g></svg>`
+	icon, err := ReadIconStream(strings.NewReader(src), StrictErrorMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := color.NRGBA{255, 0, 0, 255}
+	if got := icon.SVGPaths[0].fillerColor; got != want {
+		t.Errorf("fill %v, want the inherited %v", got, want)
+	}
+}
+
+func TestMalformedStopColorBeforeAnotherPropertyIsAnError(t *testing.T) {
+	// The stop-opacity after the malformed stop-color must not hide its error.
+	src := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+<defs><linearGradient id="g"><stop offset="0" style="stop-color:rgb(1,2);stop-opacity:0.5"/></linearGradient></defs>
+<rect fill="url(#g)" width="5" height="5"/></svg>`
+	if _, err := ReadIconStream(strings.NewReader(src), StrictErrorMode); err == nil {
+		t.Error("no error for a malformed stop-color followed by stop-opacity")
 	}
 }

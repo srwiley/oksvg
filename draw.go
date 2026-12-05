@@ -439,6 +439,9 @@ var (
 						case "stop-opacity":
 							stop.Opacity, err = parseFloat(value, 64)
 						}
+						if err != nil {
+							return err
+						}
 					}
 				case "stop-color":
 					stop.StopColor, err = c.parseStopColor(attr.Value)
