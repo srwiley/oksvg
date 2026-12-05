@@ -29,9 +29,9 @@ type PathStyle struct {
 type styleAttribute = map[string]string
 
 // DefaultStyle sets the default PathStyle to fill black, nonzero winding rule,
-// full opacity, no stroke, ButtCap line end and Miter line connect with a
-// miter limit of 4, as the SVG specification defines them.
-var DefaultStyle = PathStyle{1.0, 1.0, 2.0, 0.0, 4.0, nil, true,
+// full opacity, no stroke, a stroke width of 1, ButtCap line end and Miter line
+// connect with a miter limit of 4, as the SVG specification defines them.
+var DefaultStyle = PathStyle{1.0, 1.0, 1.0, 0.0, 4.0, nil, true,
 	color.NRGBA{0x00, 0x00, 0x00, 0xff}, nil,
 	nil, nil, rasterx.ButtCap, rasterx.Miter, rasterx.MatrixAdder{M: rasterx.Identity}, 0,
 	color.NRGBA{0x00, 0x00, 0x00, 0xff}}

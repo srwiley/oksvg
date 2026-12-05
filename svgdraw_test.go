@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"image/png"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -370,5 +371,53 @@ func TestMiterLimit(t *testing.T) {
 		if tip := a != 0; tip != tc.tip {
 			t.Errorf("%q: miter tip drawn = %v, want %v", tc.attr, tip, tc.tip)
 		}
+	}
+}
+
+// TestDefaultStyleSpec checks DefaultStyle against the initial values the SVG 2.0
+// specification defines, so a drift from the spec fails here instead of silently
+// changing every render that omits the property.
+func TestDefaultStyleSpec(t *testing.T) {
+	d := DefaultStyle
+	if d.FillOpacity != 1 || d.LineOpacity != 1 {
+		t.Errorf("opacity = %v/%v, want 1/1", d.FillOpacity, d.LineOpacity)
+	}
+	if d.LineWidth != 1 {
+		t.Errorf("stroke-width = %v, want 1", d.LineWidth)
+	}
+	if d.DashOffset != 0 {
+		t.Errorf("stroke-dashoffset = %v, want 0", d.DashOffset)
+	}
+	if d.MiterLimit != 4 {
+		t.Errorf("stroke-miterlimit = %v, want 4", d.MiterLimit)
+	}
+	if d.Dash != nil {
+		t.Errorf("stroke-dasharray = %v, want none", d.Dash)
+	}
+	if !d.UseNonZeroWinding {
+		t.Error("fill-rule = evenodd, want nonzero")
+	}
+	if d.LineCap == nil || reflect.ValueOf(d.LineCap).Pointer() != reflect.ValueOf(ButtCap).Pointer() {
+		t.Error("stroke-linecap is not butt")
+	}
+	if d.LineJoin != Miter {
+		t.Error("stroke-linejoin is not miter")
+	}
+	if c := (&SvgPath{PathStyle: d}).GetFillColor(); c != (color.NRGBA{0, 0, 0, 0xff}) {
+		t.Errorf("fill = %v, want black", c)
+	}
+
+	// A stroked line with no stroke-width is drawn one pixel wide. The line sits on
+	// the pixel boundary at y=50, so its coverage is split over two rows; the total
+	// alpha over the column is one pixel's worth for a width of 1.
+	img := drawSVG(t, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">`+
+		`<path fill="none" stroke="black" d="M10 50H90"/></svg>`)
+	var cover uint32
+	for y := 0; y < 100; y++ {
+		_, _, _, a := img.At(50, y).RGBA()
+		cover += a
+	}
+	if cover < 0xFFFF*9/10 || cover > 0xFFFF*11/10 {
+		t.Errorf("default stroke width covered %d of 65535, want one pixel", cover)
 	}
 }
