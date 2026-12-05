@@ -2,7 +2,11 @@
 // created: 2018 by S.R.Wiley
 package oksvg
 
-import "testing"
+import (
+	"image/color"
+	"strings"
+	"testing"
+)
 
 func TestReadFloat(t *testing.T) {
 	c := new(PathCursor)
@@ -114,5 +118,20 @@ func TestPathCursorScientificNotation(t *testing.T) {
 		if err := c.CompilePath(d); err != nil {
 			t.Errorf("CompilePath(%q) returned error: %v", d, err)
 		}
+	}
+}
+
+func TestMalformedClassFillKeepsTheInheritedFill(t *testing.T) {
+	// The class rule's colour is malformed, so the rect keeps the fill of its group.
+	src := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+<style>.c { fill: rgb(1,2) }</style>
+<g fill="red"><rect class="c" width="5" height="5"/></g></svg>`
+	icon, err := ReadIconStream(strings.NewReader(src), StrictErrorMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := color.NRGBA{255, 0, 0, 255}
+	if got := icon.SVGPaths[0].fillerColor; got != want {
+		t.Errorf("fill %v, want the inherited %v", got, want)
 	}
 }
