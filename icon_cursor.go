@@ -51,6 +51,10 @@ type (
 		currentDef   []definition
 		// activeUses is the set of href ids whose <use> expansion is in progress.
 		activeUses map[string]bool
+		// useExpansions counts <use> expansions in this parse, so a
+		// non-cyclic expansion bomb hits a bound instead of exhausting
+		// memory or time.
+		useExpansions int
 	}
 )
 
