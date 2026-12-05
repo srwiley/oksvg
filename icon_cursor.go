@@ -49,6 +49,8 @@ type (
 		fonts        []Ttx
 		textX, textY float64 // current text pen position
 		currentDef   []definition
+		// activeUses is the set of href ids whose <use> expansion is in progress.
+		activeUses map[string]bool
 	}
 )
 
