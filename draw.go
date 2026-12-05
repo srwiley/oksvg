@@ -30,6 +30,13 @@ const (
 // svgFunc defines function interface to use as drawing implementation.
 type svgFunc func(c *IconCursor, attrs []xml.Attr) error
 
+const (
+	// A valid icon does not need deep <use> nesting.
+	maxUseDepth = 32
+	// This is the real bound: depth alone still allows 2^depth work.
+	maxUseExpansions = 10000
+)
+
 var (
 	drawFuncs = map[string]svgFunc{
 		"svg":            svgF,
@@ -454,6 +461,15 @@ var (
 		return nil
 	}
 	useF svgFunc = func(c *IconCursor, attrs []xml.Attr) error {
+		entry := len(c.states)
+		defer func() {
+			// On an error path the definition's states were pushed but
+			// never popped. Drop them so later elements inherit the
+			// correct style.
+			if len(c.states) > entry {
+				c.states = c.states[:entry]
+			}
+		}()
 		var (
 			href string
 			x, y float64
@@ -492,6 +508,13 @@ var (
 		if c.activeUses == nil {
 			c.activeUses = make(map[string]bool)
 		}
+		if len(c.activeUses) >= maxUseDepth {
+			return errors.New("maximum <use> depth exceeded")
+		}
+		if c.useExpansions >= maxUseExpansions {
+			return errors.New("maximum <use> expansion count exceeded")
+		}
+		c.useExpansions++
 		c.activeUses[id] = true
 		defer delete(c.activeUses, id)
 		for _, def := range defs {
