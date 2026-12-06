@@ -170,7 +170,7 @@ func TestTestIcons(t *testing.T) {
 	for _, p := range []string{
 		"fire", "astronaut", "jupiter", "lander", "school-bus", "telescope", "content-cut-light", "defs",
 		"24px", "badelement", "original", "tagsremoved", "gear-solid-full", "donut", "sheild", "aniso", "singlescale",
-		"restartAlt",
+		"restartAlt", "musicScore",
 	} {
 		SaveIcon(t, "testdata/testIcons/"+p+".svg")
 	}
