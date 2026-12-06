@@ -104,6 +104,33 @@ func TestTextDxDyAttributes(t *testing.T) {
 	}
 }
 
+// TestTextWithoutFonts covers the guard that skips text layout when no font
+// has been registered, and the error returned for a malformed font-size.
+func TestTextWithoutFonts(t *testing.T) {
+	const svg = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="10" y="50" font-size="20">Test</text></svg>`
+
+	cursor := NewIconCursor()
+	icon, err := cursor.ReadIconStream(strings.NewReader(svg), WarnErrorMode)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(icon.SVGPaths) != 0 {
+		t.Errorf("expected no paths without fonts, got %d", len(icon.SVGPaths))
+	}
+}
+
+func TestTextMalformedFontSize(t *testing.T) {
+	const svg = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="10" y="50" font-size="huge">Test</text></svg>`
+
+	cursor := NewIconCursor()
+	cursor.SetFonts(loadTestFonts())
+	if _, err := cursor.ReadIconStream(strings.NewReader(svg), StrictErrorMode); err == nil {
+		t.Error("expected an error for a malformed font-size")
+	}
+}
+
 func loadTestFonts() []Ttx {
 	file, err := os.Open("testdata/testfonts/luximr.ttx")
 	if err != nil {

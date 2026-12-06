@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="620" height="560" viewBox="0 0 620 560">
+  <title>textArea</title>
+  <desc>textArea wrapping, auto sizing, tbreak and overflow clipping</desc>
+
+  <text x="20" y="24" font-size="11" fill="#666">width and height: overflow is not rendered</text>
+  <textArea x="20" y="44" width="160" height="80" font-size="14">The quick brown fox jumps over the lazy dog near the river bank.</textArea>
+
+  <text x="220" y="24" font-size="11" fill="#666">width only: height auto</text>
+  <textArea x="220" y="44" width="160" font-size="14">The quick brown fox jumps over the lazy dog near the river bank.</textArea>
+
+  <text x="420" y="24" font-size="11" fill="#666">width and height auto</text>
+  <textArea x="420" y="44" font-size="14">Single line until a tbreak<tbreak/>second line after the break</textArea>
+
+  <text x="20" y="204" font-size="11" fill="#666">tbreak plus wrapping</text>
+  <textArea x="20" y="224" width="200" height="60" font-size="14">Forced break here<tbreak/>and a second paragraph that wraps onto more lines than fit.</textArea>
+
+  <text x="260" y="204" font-size="11" fill="#666">narrow box: clipped both ways</text>
+  <textArea x="260" y="224" width="120" height="30" font-size="14">Wrapping inside a box too small for all of this text.</textArea>
+
+  <text x="420" y="204" font-size="11" fill="#666">letter-spacing and tbreak</text>
+  <textArea x="420" y="224" width="180" height="70" font-size="14" letter-spacing="1.5">Spaced out words wrap too<tbreak/>and stop at the box edge.</textArea>
+
+  <text x="20" y="344" font-size="11" fill="#666">text-align center</text>
+  <textArea x="20" y="364" width="180" height="70" font-size="14" text-align="center">Centered lines sit in the middle of the box.</textArea>
+
+  <text x="260" y="344" font-size="11" fill="#666">empty paragraph between breaks</text>
+  <textArea x="260" y="364" width="180" height="90" font-size="14">First line<tbreak/><tbreak/>Third line after an empty paragraph.</textArea>
+
+  <text x="480" y="344" font-size="11" fill="#666">text-align end</text>
+  <textArea x="480" y="364" width="120" height="70" font-size="14" text-align="end">Right aligned lines.</textArea>
+</svg>

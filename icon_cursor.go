@@ -23,7 +23,16 @@ type (
 		attr                   []xml.Attr // Stored for some tags
 		text                   string     // Text accumulates here
 		textPath               *textPath  // Set by a <textPath> ancestor
+		textArea               *textArea  // Set by a <textArea> ancestor
 		inGrad, inDefs, inText bool
+	}
+
+	// textArea holds the layout box of a <textArea> element. A width or height
+	// that is auto leaves the corresponding flag clear.
+	textArea struct {
+		x, y, width, height float64
+		hasWidth, hasHeight bool
+		align               string
 	}
 
 	// textPath holds the geometry and layout attributes of a <textPath> element.
@@ -43,10 +52,15 @@ type (
 	// IconCursor is used while parsing SVG files.
 	IconCursor struct {
 		PathCursor
-		icon         *SvgIcon
-		states       []state
-		grad         *rasterx.Gradient
-		fonts        []Ttx
+		icon   *SvgIcon
+		states []state
+		grad   *rasterx.Gradient
+		fonts  []Ttx
+		// tinyFont tracks the <tiny-font> being parsed, if any.
+		tinyFont *tinyFontBuilder
+		// usedRunes records the runes each font rendered, keyed by font index,
+		// so TinyFontSVG can emit only the glyphs an SVG used.
+		usedRunes    map[int]map[rune]bool
 		textX, textY float64 // current text pen position
 		currentDef   []definition
 		// activeUses is the set of href ids whose <use> expansion is in progress.

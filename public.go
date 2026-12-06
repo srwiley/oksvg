@@ -90,7 +90,7 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 				if err != nil {
 					return icon, err
 				}
-			case "text", "tspan", "textPath":
+			case "text", "tspan", "textPath", "textArea":
 				err := cursor.writeText(&cursor.states[len(cursor.states)-1])
 				if err != nil {
 					return icon, err

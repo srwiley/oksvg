@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny"
+     width="900" height="1520" viewBox="0 0 900 1520">
+  <title>New Off World Colony</title>
+  <desc>Show piece: gradient title, ornate gold frame, Plato's cave in a textArea</desc>
+
+  <defs>
+    <radialGradient id="space" cx="0.5" cy="0.3" r="0.85">
+      <stop offset="0" stop-color="#1d2f52"/>
+      <stop offset="0.55" stop-color="#101a30"/>
+      <stop offset="1" stop-color="#05070d"/>
+    </radialGradient>
+
+    <linearGradient id="titleFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000"/>
+      <stop offset="0.25" stop-color="#1e5fd0"/>
+      <stop offset="0.5" stop-color="#2fa84f"/>
+      <stop offset="0.75" stop-color="#e8871e"/>
+      <stop offset="1" stop-color="#5a3210"/>
+    </linearGradient>
+
+    <linearGradient id="goldBand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8a4b06"/>
+      <stop offset="0.18" stop-color="#ffcf6b"/>
+      <stop offset="0.38" stop-color="#e08a1e"/>
+      <stop offset="0.55" stop-color="#fff3b0"/>
+      <stop offset="0.72" stop-color="#d97b12"/>
+      <stop offset="0.88" stop-color="#ffd98a"/>
+      <stop offset="1" stop-color="#7a3f04"/>
+    </linearGradient>
+
+    <linearGradient id="goldLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6c9"/>
+      <stop offset="0.5" stop-color="#ffc247"/>
+      <stop offset="1" stop-color="#fff0b8"/>
+    </linearGradient>
+
+    <linearGradient id="goldDark" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#5e2f02"/>
+      <stop offset="0.5" stop-color="#c9761a"/>
+      <stop offset="1" stop-color="#4a2501"/>
+    </linearGradient>
+
+    <radialGradient id="goldBoss" cx="0.35" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#fffbe0"/>
+      <stop offset="0.35" stop-color="#ffd166"/>
+      <stop offset="0.7" stop-color="#d97b12"/>
+      <stop offset="1" stop-color="#5e2f02"/>
+    </radialGradient>
+
+    <radialGradient id="panel" cx="0.5" cy="0.42" r="0.78">
+      <stop offset="0" stop-color="#241a10"/>
+      <stop offset="0.6" stop-color="#150f09"/>
+      <stop offset="1" stop-color="#080604"/>
+    </radialGradient>
+
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb347" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="900" height="1520" fill="url(#space)"/>
+
+  <g fill="#ffffff">
+    <circle cx="96" cy="72" r="1.6" opacity="0.85"/>
+    <circle cx="188" cy="38" r="1.1" opacity="0.6"/>
+    <circle cx="742" cy="58" r="1.4" opacity="0.75"/>
+    <circle cx="828" cy="112" r="1.0" opacity="0.55"/>
+    <circle cx="64" cy="150" r="1.2" opacity="0.5"/>
+    <circle cx="856" cy="196" r="1.5" opacity="0.7"/>
+    <circle cx="120" cy="1472" r="1.3" opacity="0.6"/>
+    <circle cx="792" cy="1480" r="1.1" opacity="0.5"/>
+    <circle cx="452" cy="34" r="1.0" opacity="0.45"/>
+  </g>
+
+  <text x="198" y="108" font-name="luxirr" font-size="58" letter-spacing="1"
+        fill="url(#titleFill)" stroke="#ffffff" stroke-width="2"
+        stroke-linejoin="round">New Off World Colony</text>
+
+  <text x="374" y="142" font-name="luxisr" font-size="13" letter-spacing="5"
+        fill="#ffcf6b">PLATO - REPUBLIC VII</text>
+
+  <polyline points="330,158 570,158" fill="none" stroke="url(#goldBand)" stroke-width="2"/>
+  <polygon points="322,158 330,152 338,158 330,164" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1"/>
+  <polygon points="562,158 570,152 578,158 570,164" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1"/>
+
+  <rect x="56" y="176" width="788" height="1272" fill="none"
+        stroke="url(#goldBand)" stroke-width="30" opacity="0.22"/>
+  <rect x="56" y="176" width="788" height="1272" fill="none"
+        stroke="url(#goldBand)" stroke-width="18"/>
+  <rect x="70" y="190" width="760" height="1244" fill="none"
+        stroke="url(#goldLight)" stroke-width="3"/>
+  <rect x="84" y="204" width="732" height="1216" fill="none"
+        stroke="url(#goldDark)" stroke-width="2"/>
+  <rect x="92" y="212" width="716" height="1200" fill="url(#panel)"
+        stroke="url(#goldDark)" stroke-width="1.5"/>
+
+  <g>
+    <circle cx="56" cy="176" r="30" fill="url(#glow)"/>
+    <circle cx="56" cy="176" r="21" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1.5"/>
+    <circle cx="56" cy="176" r="8" fill="url(#goldLight)" stroke="#5e2f02" stroke-width="1"/>
+
+    <circle cx="844" cy="176" r="30" fill="url(#glow)"/>
+    <circle cx="844" cy="176" r="21" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1.5"/>
+    <circle cx="844" cy="176" r="8" fill="url(#goldLight)" stroke="#5e2f02" stroke-width="1"/>
+
+    <circle cx="56" cy="1448" r="30" fill="url(#glow)"/>
+    <circle cx="56" cy="1448" r="21" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1.5"/>
+    <circle cx="56" cy="1448" r="8" fill="url(#goldLight)" stroke="#5e2f02" stroke-width="1"/>
+
+    <circle cx="844" cy="1448" r="30" fill="url(#glow)"/>
+    <circle cx="844" cy="1448" r="21" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1.5"/>
+    <circle cx="844" cy="1448" r="8" fill="url(#goldLight)" stroke="#5e2f02" stroke-width="1"/>
+  </g>
+
+  <g fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1.2">
+    <polygon points="450,164 462,176 450,188 438,176"/>
+    <polygon points="450,1460 462,1448 450,1436 438,1448"/>
+    <polygon points="44,812 56,800 68,812 56,824"/>
+    <polygon points="856,812 844,800 832,812 844,824"/>
+  </g>
+
+  <g>
+    <polyline points="330,1377 570,1377" fill="none" stroke="url(#goldBand)" stroke-width="2"/>
+    <polygon points="450,1365 464,1377 450,1389 436,1377" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1.2"/>
+    <polygon points="322,1377 330,1371 338,1377 330,1383" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1"/>
+    <polygon points="562,1377 570,1371 578,1377 570,1383" fill="url(#goldBoss)" stroke="#3d1d01" stroke-width="1"/>
+  </g>
+
+  <textArea x="112" y="262" width="676" height="1080" font-name="luxirr"
+            font-size="20" text-align="start" fill="#f0dcb4">
+            And now, I said, let me show in a figure how far our nature is
+            enlightened or unenlightened: Behold! human beings living in an
+            underground den, which has a mouth open towards the light and
+            reaching all along the den; here they have been from their
+            childhood, and have their legs and necks chained so that they
+            cannot move, and can only see before them, being prevented by the
+            chains from turning round their heads. Above and behind them a
+            fire is blazing at a distance, and between the fire and the
+            prisoners there is a raised way; and you will see, if you look, a
+            low wall built along the way, like the screen which marionette
+            players have in front of them, over which they show the puppets.
+            And do you see, I said, men passing along the wall carrying all
+            sorts of vessels, and statues and figures of animals made of wood
+            and stone and various materials, which appear over the wall? Some
+            of them are talking, others silent. You have shown me a strange
+            image, and they are strange prisoners. Like ourselves, I replied;
+            and they see only their own shadows, or the shadows of one
+            another, which the fire throws on the opposite wall of the cave.
+            True, he said; how could they see anything but the shadows if they
+            were never allowed to move their heads? And of the objects which
+            are being carried in like manner they would only see the shadows?
+            Yes, he said. And if they were able to converse with one another,
+            would they not suppose that they were naming what was actually
+            before them? Very true. And suppose further that the prison had an
+            echo which came from the other side, would they not be sure to
+            fancy when one of the passers-by spoke that the voice which they
+            heard came from the passing shadow? No question, he replied. To
+            them, I said, the truth would be literally nothing but the shadows
+            of the images.<tbreak/>
+            And now look again, and see what will naturally follow if the
+            prisoners are released and disabused of their error. At first,
+            when any of them is liberated and compelled suddenly to stand up
+            and turn his neck round and walk and look towards the light, he
+            will suffer sharp pains; the glare will distress him, and he will
+            be unable to see the realities of which in his former state he had
+            seen the shadows; and then conceive some one saying to him, that
+            what he saw before was an illusion, but that now, when he is
+            approaching nearer to being and his eye is turned towards more
+            real existence, he has a clearer vision, what will be his reply?
+            And you may further imagine that his instructor is pointing to the
+            objects as they pass and requiring him to name them, will he not
+            be perplexed? Will he not fancy that the shadows which he formerly
+            saw are truer than the objects which are now shown to him?<tbreak/>
+            And if he is compelled to look straight at the light, will he not
+            have a pain in his eyes which will make him turn away to take
+            refuge in the objects of vision which he can see, and which he
+            will conceive to be in reality clearer than the things which are
+            now being shown to him? And suppose once more, that he is
+            reluctantly dragged up a steep and rugged ascent, and held fast
+            until he is forced into the presence of the sun himself, is he not
+            likely to be pained and irritated? When he approaches the light
+            his eyes will be dazzled, and he will not be able to see anything
+            at all of what are now called realities.<tbreak/>
+            He will require to grow accustomed to the sight of the upper
+            world. And first he will see the shadows best, next the
+            reflections of men and other objects in the water, and then the
+            objects themselves; then he will gaze upon the light of the moon
+            and the stars and the spangled heaven; and he will see the sky and
+            the stars by night better than the sun or the light of the sun by
+            day. Last of all he will be able to see the sun, and not mere
+            reflections of him in the water, but he will see him in his own
+            proper place, and not in another; and he will contemplate him as
+            he is.
+          </textArea>
+</svg>
