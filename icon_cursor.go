@@ -24,6 +24,12 @@ type (
 		text                   string     // Text accumulates here
 		textPath               *textPath  // Set by a <textPath> ancestor
 		inGrad, inDefs, inText bool
+		// savedViewBox holds the ViewBox a nested <svg> element replaced,
+		// restored when the element's state is popped, so the parent's
+		// viewport is in effect again after </svg>. Only the svg draw
+		// function sets it.
+		savedViewBox    struct{ X, Y, W, H float64 }
+		hasSavedViewBox bool
 	}
 
 	// textPath holds the geometry and layout attributes of a <textPath> element.
@@ -55,6 +61,10 @@ type (
 		// non-cyclic expansion bomb hits a bound instead of exhausting
 		// memory or time.
 		useExpansions int
+		// rootSvgSeen marks that the document's root <svg> element has been
+		// processed, so a later <svg> element is a nested viewport rather
+		// than another root.
+		rootSvgSeen bool
 	}
 )
 
@@ -121,6 +131,9 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	state := c.states[len(c.states)-1]
 	state.text = "" // Text does not pass though to the new item
 	state.name = name
+	// A saved ViewBox belongs to the element that replaced it, so it must
+	// not be inherited by its children.
+	state.hasSavedViewBox = false
 	for _, pair := range pairs {
 		kv := strings.Split(pair, ":")
 		if len(kv) >= 2 {
@@ -136,6 +149,15 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	c.adaptClasses(&(state.style), className)
 	c.states = append(c.states, state) // Push style onto stack
 	return nil
+}
+
+// popState pops the top state, restoring the ViewBox a nested <svg> element
+// saved in it, so the parent's viewport is in effect again after </svg>.
+func (c *IconCursor) popState() {
+	if st := c.states[len(c.states)-1]; st.hasSavedViewBox {
+		c.icon.ViewBox = st.savedViewBox
+	}
+	c.states = c.states[:len(c.states)-1]
 }
 
 func (c *IconCursor) readTransformAttr(m1 rasterx.Matrix2D, k string) (rasterx.Matrix2D, error) {
@@ -212,11 +234,18 @@ func (c *IconCursor) parseTransform(v string) (rasterx.Matrix2D, error) {
 		if len(d) != 2 || len(d[1]) < 1 {
 			return m1, errParamMismatch // badly formed transformation
 		}
-		err := c.GetPoints(d[1])
+		name := strings.ToLower(strings.TrimSpace(d[0]))
+		args := d[1]
+		if name == "translate" {
+			// A translate percentage takes the viewport width for x and its
+			// height for y; the other functions take numbers only.
+			args = resolvePercentList(args, c.icon.ViewBox.W, c.icon.ViewBox.H)
+		}
+		err := c.GetPoints(args)
 		if err != nil {
 			return m1, err
 		}
-		m1, err = c.readTransformAttr(m1, strings.ToLower(strings.TrimSpace(d[0])))
+		m1, err = c.readTransformAttr(m1, name)
 		if err != nil {
 			return m1, err
 		}
@@ -318,20 +347,24 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 		}
 		curStyle.MiterLimit = mLimit
 	case "stroke-width":
-		width, err := parseFloat(v, 64)
+		// A percentage is a fraction of the viewport diagonal, not of either
+		// of its sides.
+		width, err := resolveDiagonalLength(v, c.icon.ViewBox.W, c.icon.ViewBox.H)
 		if err != nil {
 			return err
 		}
 		curStyle.LineWidth = width
 	case "stroke-dashoffset":
-		dashOffset, err := parseFloat(v, 64)
+		// A percentage takes the viewport diagonal, as stroke-width does.
+		dashOffset, err := resolveDiagonalLength(v, c.icon.ViewBox.W, c.icon.ViewBox.H)
 		if err != nil {
 			return err
 		}
 		curStyle.DashOffset = dashOffset
 	case "stroke-dasharray":
 		if v != "none" {
-			dList, err := ReadFloatList(v)
+			// Every entry of the pattern takes the same diagonal reference.
+			dList, err := resolveDiagonalList(v, c.icon.ViewBox.W, c.icon.ViewBox.H)
 			if err != nil {
 				return err
 			}
@@ -339,7 +372,9 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 			break
 		}
 	case "opacity", "stroke-opacity", "fill-opacity":
-		op, err := parseFloat(v, 64)
+		// A percentage is a fraction of full opacity, so it resolves the same
+		// way on any viewport.
+		op, err := resolveOpacity(v)
 		if err != nil {
 			return err
 		}

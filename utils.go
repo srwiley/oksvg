@@ -9,6 +9,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/srwiley/rasterx"
 	"golang.org/x/image/colornames"
@@ -84,11 +85,113 @@ func parseFloat(s string, bitSize int) (float64, error) {
 	return strconv.ParseFloat(val, bitSize)
 }
 
+// cutPercent splits an SVG value that may be a percentage, returning its
+// numeric part and whether a "%" suffix was present.
+func cutPercent(v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	if num, ok := strings.CutSuffix(v, "%"); ok {
+		return strings.TrimSpace(num), true
+	}
+	return v, false
+}
+
+// resolveLength resolves one SVG length against ref. A percentage is that
+// fraction of ref. A zero ref, as before the viewport is known, resolves a
+// percentage to zero instead of failing to parse it.
+func resolveLength(v string, ref float64) (float64, error) {
+	num, isPercent := cutPercent(v)
+	f, err := parseFloat(num, 64)
+	if err != nil || !isPercent {
+		return f, err
+	}
+	return f / 100 * ref, nil
+}
+
+// resolvePercentList rewrites the percentage entries of an SVG length list,
+// such as the points of a polygon, into absolute numbers so the plain number
+// scanners can read the result. Entries alternate between the two reference
+// dimensions, as the entries of a point list do. A list holding no percentage
+// is returned unchanged, so lists that never carried one parse exactly as before.
+func resolvePercentList(s string, refX, refY float64) string {
+	if !strings.Contains(s, "%") {
+		return s
+	}
+	toks := splitOnCommaOrSpace(s)
+	out := make([]string, len(toks))
+	for i, tok := range toks {
+		num, isPercent := cutPercent(tok)
+		f, err := parseFloat(num, 64)
+		if err != nil || !isPercent {
+			out[i] = tok // leave it as it is for the scanner to reject
+			continue
+		}
+		ref := refX
+		if i%2 == 1 {
+			ref = refY
+		}
+		out[i] = strconv.FormatFloat(f/100*ref, 'g', -1, 64)
+	}
+	return strings.Join(out, " ")
+}
+
+// resolveOpacity parses an SVG opacity. Its percentage form is a fraction of
+// full opacity rather than of a viewport dimension, so it takes no reference:
+// 50% is 0.5 on any viewport.
+func resolveOpacity(v string) (float64, error) {
+	return resolveLength(v, 1)
+}
+
+// resolveDiagonalLength resolves one length against the normalized viewport
+// diagonal, sqrt(w^2+h^2)/sqrt(2), the reference a percentage length that
+// belongs to neither axis takes, as stroke-width is. It equals the side on a
+// square viewport, so only a non-square viewport tells it apart from the
+// width or the height.
+func resolveDiagonalLength(v string, w, h float64) (float64, error) {
+	return resolveLength(v, math.Hypot(w, h)/math.Sqrt2)
+}
+
+// resolveLengthList parses a list of lengths, resolving every entry against
+// the same reference.
+func resolveLengthList(s string, ref float64) ([]float64, error) {
+	toks := splitOnCommaOrSpace(s)
+	out := make([]float64, len(toks))
+	for i, tok := range toks {
+		f, err := resolveLength(tok, ref)
+		if err != nil {
+			return out, err
+		}
+		out[i] = f
+	}
+	return out, nil
+}
+
+// resolveDiagonalList parses a list of lengths that belong to neither axis,
+// such as a dash array, resolving every entry against the same diagonal
+// reference resolveDiagonalLength takes, unlike resolvePercentList whose
+// entries alternate between two references.
+func resolveDiagonalList(s string, w, h float64) ([]float64, error) {
+	return resolveLengthList(s, math.Hypot(w, h)/math.Sqrt2)
+}
+
+// parseRootLength parses a root width/height attribute. A percentage has no
+// absolute meaning without a viewport, so it is treated as unspecified (0)
+// instead of an error; the viewBox supplies the size.
+func parseRootLength(s string) (float64, error) {
+	num, isPercent := cutPercent(s)
+	if !isPercent {
+		return parseFloat(s, 64)
+	}
+	if _, err := parseFloat(num, 64); err != nil {
+		return 0, err
+	}
+	return 0, nil
+}
+
 // splitOnCommaOrSpace returns a list of strings after splitting the input on comma and space delimiters
 func splitOnCommaOrSpace(s string) []string {
 	return strings.FieldsFunc(s,
 		func(r rune) bool {
-			return r == ',' || r == ' '
+			return r == ',' || unicode.IsSpace(r)
 		})
 }
 
@@ -147,14 +250,11 @@ func parseAttrs(attrStr string) (styleAttribute, error) {
 }
 
 func readFraction(v string) (f float64, err error) {
-	v = strings.TrimSpace(v)
-	d := 1.0
-	if strings.HasSuffix(v, "%") {
-		d = 100
-		v = strings.TrimSuffix(v, "%")
+	num, isPercent := cutPercent(v)
+	f, err = parseFloat(num, 64)
+	if isPercent {
+		f /= 100
 	}
-	f, err = parseFloat(v, 64)
-	f /= d
 	return
 }
 
