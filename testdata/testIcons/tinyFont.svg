@@ -341,5 +341,13 @@
       <pt x="470" y="0" on="1"/>
     </contour>
   </glyph>
+  <kern from="W" to="e" value="-141"/>
+  <kern from="W" to="o" value="-137"/>
+  <kern from="W" to="r" value="-65"/>
+  <kern from="r" to="d" value="3"/>
+  <kern from="r" to="e" value="4"/>
+  <kern from="r" to="l" value="-41"/>
+  <kern from="r" to="o" value="7"/>
+  <kern from="r" to="r" value="39"/>
 </tiny-font>
 <text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>

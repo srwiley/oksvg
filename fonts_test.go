@@ -230,15 +230,10 @@ func checkCompiled(t *testing.T, name string, src, out []byte, want image.Image)
 		for x := want.Bounds().Min.X; x < want.Bounds().Max.X; x++ {
 			r1, g1, b1, a1 := want.At(x, y).RGBA()
 			r2, g2, b2, a2 := got.At(x, y).RGBA()
-			for i, d := range []uint32{
-				absDiff(r1, r2), absDiff(g1, g2), absDiff(b1, b2), absDiff(a1, a2),
-			} {
-				if d != 0 {
-					if i == 0 {
-						diff++
-					}
-					maxDelta = max(maxDelta, d)
-				}
+			d := max(max(absDiff(r1, r2), absDiff(g1, g2)), max(absDiff(b1, b2), absDiff(a1, a2)))
+			if d != 0 {
+				diff++
+				maxDelta = max(maxDelta, d)
 			}
 		}
 	}

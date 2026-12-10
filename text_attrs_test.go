@@ -131,6 +131,24 @@ func TestTextMalformedFontSize(t *testing.T) {
 	}
 }
 
+// TestTextAreaRendered is a regression test for <textArea>. The public
+// ReadIconStream path used to drop the element entirely, so an icon with a
+// textArea rendered without it while CompileSVG rendered it fine.
+func TestTextAreaRendered(t *testing.T) {
+	const svg = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="5" y="20" width="90" font-size="12">Hello</textArea></svg>`
+
+	cursor := NewIconCursor()
+	cursor.SetFonts(loadTestFonts())
+	icon, err := cursor.ReadIconStream(strings.NewReader(svg), WarnErrorMode)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(icon.SVGPaths) == 0 {
+		t.Error("textArea produced no paths")
+	}
+}
+
 func loadTestFonts() []Ttx {
 	file, err := os.Open("testdata/testfonts/luximr.ttx")
 	if err != nil {

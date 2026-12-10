@@ -25,8 +25,9 @@ import (
 //	</tiny-font>
 //
 // The glyph attributes mirror the TTX tables ParseTTX reads, so the metrics
-// (width and height included) and the outlines round-trip without loss.
-// Kerning is not emitted.
+// (width and height included) and the outlines round-trip without loss. The
+// kerning pairs among the used glyphs are emitted too, so kerned text
+// round-trips as well.
 //
 // A <tiny-font> registers itself as a font when it is parsed, so a later
 // <text> reaches it through font-name, or by default when it is the first font.
@@ -136,6 +137,36 @@ func tinyPtF(c *IconCursor, attrs []xml.Attr) error {
 	return nil
 }
 
+// tinyKernF adds a kerning pair to the enclosing <tiny-font>.
+func tinyKernF(c *IconCursor, attrs []xml.Attr) error {
+	b := c.tinyFont
+	if b == nil {
+		return nil
+	}
+	var from, to string
+	var val int
+	for _, a := range attrs {
+		switch a.Name.Local {
+		case "from":
+			from = a.Value
+		case "to":
+			to = a.Value
+		case "value":
+			v, err := strconv.Atoi(a.Value)
+			if err != nil {
+				return err
+			}
+			val = v
+		}
+	}
+	f := &c.fonts[b.font]
+	if f.KernTable == nil {
+		f.KernTable = make(map[string]int16)
+	}
+	f.KernTable[from+":"+to] = int16(val)
+	return nil
+}
+
 // noteRune records that fontIndex rendered r, so TinyFontSVG emits only the
 // glyphs an SVG actually used.
 func (c *IconCursor) noteRune(fontIndex int, r rune) {
@@ -189,6 +220,23 @@ func (c *IconCursor) TinyFontSVG() string {
 				b.WriteString("    </contour>\n")
 			}
 			b.WriteString("  </glyph>\n")
+		}
+		// Kern pairs among the used glyphs, in code order for stable output,
+		// so kerned text round-trips without the font.
+		seen := make(map[string]bool, len(used))
+		names := make([]string, 0, len(used))
+		for _, code := range codes {
+			if g, ok := f.GlyphForRune(rune(code)); ok && !seen[g.Name] {
+				seen[g.Name] = true
+				names = append(names, g.Name)
+			}
+		}
+		for _, g1 := range names {
+			for _, g2 := range names {
+				if k, ok := f.KernTable[g1+":"+g2]; ok {
+					fmt.Fprintf(&b, "  <kern from=%q to=%q value=\"%d\"/>\n", g1, g2, k)
+				}
+			}
 		}
 		b.WriteString("</tiny-font>\n")
 	}

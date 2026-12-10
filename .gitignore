@@ -1,5 +1,6 @@
 /testdata/*.png
 .vscode/settings.json
 .abacusai/*
+.clinerules
 go.work
 go.work.sum

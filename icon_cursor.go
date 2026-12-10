@@ -546,7 +546,7 @@ func (cursor *IconCursor) readToken(t xml.Token) error {
 			}
 		}
 		// pop state
-		cursor.states = cursor.states[:len(cursor.states)-1]
+		cursor.popState()
 	case xml.CharData:
 		cursor.states[len(cursor.states)-1].text += string(se)
 	}

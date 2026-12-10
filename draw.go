@@ -75,6 +75,7 @@ var (
 		"glyph":          tinyGlyphF,
 		"contour":        tinyContourF,
 		"pt":             tinyPtF,
+		"kern":           tinyKernF,
 		"linearGradient": linearGradientF,
 		"radialGradient": radialGradientF,
 	}
