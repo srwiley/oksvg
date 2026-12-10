@@ -61,7 +61,7 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 			}
 			return icon, err
 		}
-		cursor.popState()
+		state := cursor.states[len(cursor.states)-1]
 		// Inspect the type of the XML token
 		switch se := t.(type) {
 		case xml.StartElement:
@@ -104,7 +104,8 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 				}
 			}
 			// pop state
-			cursor.states = cursor.states[:len(cursor.states)-1]
+
+			cursor.popState()
 		case xml.CharData:
 			cursor.states[len(cursor.states)-1].text += string(se)
 		}

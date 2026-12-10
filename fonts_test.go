@@ -393,7 +393,7 @@ func TestTinyFontSkipsMissingGlyphs(t *testing.T) {
 	if strings.Contains(tiny, `code="19990"`) {
 		t.Error("tiny-font contains a glyph the font does not have")
 	}
-	SaveIconF(t, fonts, "testdata/testIcons/percentsTest.svg")
+	SaveIconF(t, GetFonts(t), "testdata/testIcons/percentsTest.svg")
 }
 
 func GetFonts(t *testing.T) (fonts []Ttx) {
