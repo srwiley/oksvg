@@ -46,6 +46,7 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 	icon := cursor.icon
 	cursor.activeUses = nil
 	cursor.useExpansions = 0
+	cursor.rootSvgSeen = false
 	if len(errMode) > 0 {
 		cursor.ErrorMode = errMode[0]
 	}
@@ -102,7 +103,7 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 				}
 			}
 			// pop state
-			cursor.states = cursor.states[:len(cursor.states)-1]
+			cursor.popState()
 		case xml.CharData:
 			cursor.states[len(cursor.states)-1].text += string(se)
 		}

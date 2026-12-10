@@ -91,6 +91,9 @@ func (c *PathCursor) ReadFloat(numStr string) error {
 // GetPoints reads a set of floating point values from the SVG format number string,
 // and add them to the cursor's points slice.
 func (c *PathCursor) GetPoints(dataPoints string) error {
+	if strings.ContainsRune(dataPoints, '%') {
+		return errors.New("percentage not allowed in a number list")
+	}
 	lastIndex := -1
 	c.points = c.points[0:0]
 	lr := ' '

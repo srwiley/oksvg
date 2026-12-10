@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="100" height="2400"
+     viewBox="0 0 100 2400">
+
+  <!-- 1. root-width-height -->
+  <svg x="0" y="0" width="100" height="100" fill="blue" viewBox="0 0 40 40">
+    <rect width="40" height="40"/>
+  </svg>
+
+  <!-- 2. rect-x-y-wh -->
+  <svg x="0" y="100" width="100" height="100" viewBox="0 0 100 100">
+    <rect x="10%" y="10%" width="50%" height="50%"/>
+  </svg>
+
+  <!-- 3. rect-rx-ry -->
+  <svg x="0" y="200" width="100" height="100" viewBox="0 0 100 100">
+    <rect x="0" y="0" width="50" height="50" rx="10%" ry="10%"/>
+  </svg>
+  <!-- 4. circle-cx-cy-r -->
+  <svg x="0" y="300" width="100" height="100" viewBox="0 0 100 100">
+    <circle cx="50%" cy="50%" r="25%"/>
+  </svg>
+  <!-- 5. line-x1y1x2y2 -->
+  <svg x="0" y="400" width="100" height="100" viewBox="0 0 100 100">
+    <line x1="10%" y1="10%" x2="90%" y2="90%" stroke="black"/>
+  </svg>
+
+  <!-- 6. use-x-y -->
+  <svg x="0" y="500" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <rect id="r" width="10" height="10"/>
+    </defs>
+    <use href="#r" x="10%" y="10%"/>
+  </svg>
+
+  <!-- 7. text-x-y -->
+  <svg x="0" y="600" width="100" height="100" viewBox="0 0 100 100">
+    <text x="10%" y="50%">Hi</text>
+  </svg>
+
+  <!-- 8. text-font-size -->
+  <svg x="0" y="700" width="100" height="100" viewBox="0 0 100 100">
+    <text font-size="150%">Hi</text>
+  </svg>
+
+  <!-- 9. text-letter-spacing -->
+  <svg x="0" y="800" width="100" height="100" viewBox="0 0 100 100">
+    <text letter-spacing="10%">Hi</text>
+  </svg>
+
+  <!-- 10. textPath-textLength -->
+  <svg x="0" y="900" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <path id="p1" d="M0 0H100"/>
+    </defs>
+    <text>
+      <textPath href="#p1" textLength="50%">Hi</textPath>
+    </text>
+  </svg>
+
+  <!-- 11. textPath-startOffset -->
+  <svg x="0" y="1000" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <path id="p2" d="M0 0H100"/>
+    </defs>
+    <text>
+      <textPath href="#p2" startOffset="50%">Hi</textPath>
+    </text>
+  </svg>
+
+  <!-- 12. opacity-attr -->
+  <svg x="0" y="1100" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" opacity="50%"/>
+  </svg>
+
+  <!-- 13. opacity-style -->
+  <svg x="0" y="1200" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" style="opacity:50%"/>
+  </svg>
+
+  <!-- 14. fill-opacity -->
+  <svg x="0" y="1300" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" fill-opacity="50%"/>
+  </svg>
+
+  <!-- 15. stroke-opacity -->
+  <svg x="0" y="1400" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" stroke="black" stroke-opacity="50%"/>
+  </svg>
+
+  <!-- 16. stroke-width -->
+  <svg x="0" y="1500" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" stroke="black" stroke-width="10%"/>
+  </svg>
+
+  <!-- 17. stroke-dashoffset -->
+  <svg x="0" y="1600" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" stroke="black" stroke-dashoffset="10%"/>
+  </svg>
+
+  <!-- 18. stroke-dasharray -->
+  <svg x="0" y="1700" width="100" height="100" viewBox="0 0 100 100">
+    <rect width="10" height="10" stroke="black" stroke-dasharray="10%,20%"/>
+  </svg>
+
+  <!-- 19. stop-opacity -->
+  <svg x="0" y="1800" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id="g1">
+        <stop offset="0" stop-color="red" stop-opacity="50%"/>
+        <stop offset="1" stop-color="blue"/>
+      </linearGradient>
+    </defs>
+    <rect width="10" height="10" fill="url(#g1)"/>
+  </svg>
+
+  <!-- 20. grad-offset -->
+  <svg x="0" y="1900" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id="g2">
+        <stop offset="50%" stop-color="red"/>
+      </linearGradient>
+    </defs>
+    <rect width="10" height="10" fill="url(#g2)"/>
+  </svg>
+
+  <!-- 21. grad-x1 -->
+  <svg x="0" y="2000" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id="g3" x1="10%" y1="10%" x2="90%" y2="90%">
+        <stop offset="0" stop-color="red"/>
+      </linearGradient>
+    </defs>
+    <rect width="10" height="10" fill="url(#g3)"/>
+  </svg>
+
+  <!-- 22. transform-translate -->
+  <svg x="0" y="2100" width="100" height="100" viewBox="0 0 100 100">
+    <g transform="translate(10%, 20%)">
+      <rect width="10" height="10"/>
+    </g>
+  </svg>
+
+  <!-- 23. gradientTransform -->
+  <svg x="0" y="2200" width="100" height="100" viewBox="0 0 100 100">
+    <defs>
+      <linearGradient id="g4" gradientTransform="translate(10%, 20%)">
+        <stop offset="0" stop-color="red"/>
+      </linearGradient>
+    </defs>
+    <rect width="10" height="10" fill="url(#g4)"/>
+  </svg>
+
+  <!-- 24. path-d-percent -->
+  <svg x="0" y="2300" width="100" height="100" viewBox="0 0 100 100">
+    <path d="M0 0L50% 50%"/>
+  </svg>
+
+</svg>
