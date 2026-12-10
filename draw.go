@@ -27,8 +27,13 @@ const (
 	adjustGlyphs  = "spacingandglyphs"
 
 	// textAreaBreak marks a forced line break recorded by <tbreak>. XML text
-	// cannot contain a NUL, so it cannot collide with document content.
+	// cannot contain a NUL — not even as a character reference — so the
+	// sentinel cannot collide with document content.
 	textAreaBreak = "\x00"
+
+	// xmlSpaceNS is the namespace encoding/xml expands the predefined "xml"
+	// prefix to, so xml:space attributes arrive under either form.
+	xmlSpaceNS = "http://www.w3.org/XML/1998/namespace"
 
 	// textArea text-align values. start is the SVG Tiny 1.2 initial value and
 	// resolves to left for left-to-right text, the only direction oksvg lays
@@ -424,26 +429,39 @@ var (
 		st := &c.states[len(c.states)-1]
 		st.inText = true
 		st.attr = attrs
-		ta := &textArea{align: alignStart}
+		vbW, vbH := c.icon.ViewBox.W, c.icon.ViewBox.H
+		ta := &textArea{align: alignStart, lineHeight: 1.2}
 		var err error
 		for _, a := range attrs {
 			switch a.Name.Local {
 			case "x":
-				ta.x, err = parseFloat(a.Value, 64)
+				ta.x, err = resolveLength(a.Value, vbW)
 			case "y":
-				ta.y, err = parseFloat(a.Value, 64)
+				ta.y, err = resolveLength(a.Value, vbH)
 			case "width":
 				if v := strings.TrimSpace(a.Value); v != "auto" {
-					ta.width, err = parseFloat(v, 64)
+					ta.width, err = resolveLength(v, vbW)
 					ta.hasWidth = true
 				}
 			case "height":
 				if v := strings.TrimSpace(a.Value); v != "auto" {
-					ta.height, err = parseFloat(v, 64)
+					ta.height, err = resolveLength(v, vbH)
 					ta.hasHeight = true
 				}
 			case "text-align":
-				ta.align = strings.TrimSpace(a.Value)
+				ta.align = strings.ToLower(strings.TrimSpace(a.Value))
+			case "line-height":
+				// A bare number is a multiple of the font-size, and a
+				// percentage the same multiple; normal is the 1.2 default.
+				v := strings.ToLower(strings.TrimSpace(a.Value))
+				if v == "" || v == "normal" {
+					break
+				}
+				num, isPercent := cutPercent(v)
+				ta.lineHeight, err = parseFloat(num, 64)
+				if err == nil && isPercent {
+					ta.lineHeight /= 100
+				}
 			}
 			if err != nil {
 				return err
@@ -729,6 +747,10 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 	kerning := true
 	letterSpacing := 0.0
 	fontSize := 12.0
+	// xml:space="preserve" keeps runs of white space as written; the default
+	// collapses them. A <textArea> always wraps at word boundaries, so it
+	// does not honor the attribute.
+	preserve := false
 	var rotateList, dxList, dyList []float64
 
 	// A letter-spacing percentage resolves against the computed font-size,
@@ -767,6 +789,9 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 			// A percentage resolves against the computed font-size, not the
 			// viewport; the scale below converts the result to user units.
 			letterSpacing, err = resolveLength(a.Value, fontSize)
+		case "space":
+			preserve = (a.Name.Space == "xml" || a.Name.Space == xmlSpaceNS) &&
+				strings.TrimSpace(a.Value) == "preserve"
 		}
 		if err != nil {
 			return err
@@ -807,9 +832,10 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 	}
 
 	if len(raw) > 0 {
-		// Collapse runs of white space, as xml:space="default" requires.
-		text := strings.Join(strings.Fields(raw), " ")
-		if text != "" {
+		text := raw
+		if !preserve {
+			// Collapse runs of white space, as xml:space="default" requires.
+			text = strings.Join(strings.Fields(raw), " ")
 			// A span keeps one boundary space so it stays separated from its
 			// siblings; the text run itself is trimmed at its start. A trailing
 			// space only advances the pen, which is discarded at the run's end.
@@ -819,15 +845,18 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 			if raw[len(raw)-1] <= ' ' {
 				text += " "
 			}
+		}
+		// A run with nothing to draw skips the glyph loop entirely; a
+		// preserved run of white space still advances the pen.
+		if text != "" {
 			if st.textPath != nil {
 				cursor.writeTextPath(st, text, scale, letterSpacing, kerning, fontIndex)
 				cursor.textX, cursor.textY = posX, posY
 				return
 			}
+			posX, posY = cursor.drawTextRun(st, text, scale, letterSpacing, 0, kerning, fontIndex,
+				posX, posY, dxList, dyList, rotateList, 0)
 		}
-
-		posX, posY = cursor.drawTextRun(st, text, scale, letterSpacing, 0, kerning, fontIndex,
-			posX, posY, dxList, dyList, rotateList, 0)
 	}
 	cursor.textX, cursor.textY = posX, posY
 	return
@@ -844,14 +873,6 @@ func (cursor *IconCursor) drawTextRun(st *state, text string, scale, letterSpaci
 	dxIdx, dyIdx, rotateIdx := 0, 0, 0
 	lastGName := ""
 	for i, r := range text {
-		if maxX > 0 {
-			// Drop a glyph that would extend past the right edge rather than
-			// letting it overhang the box.
-			if g, ok := cursor.fonts[fontIndex].GlyphForRune(r); ok &&
-				posX+float64(g.Width)/64*scale > maxX {
-				break
-			}
-		}
 		dx, dy, rotate := 0.0, 0.0, 0.0
 		if len(dxList) > 0 {
 			dx = dxList[dxIdx]
@@ -875,6 +896,13 @@ func (cursor *IconCursor) drawTextRun(st *state, text string, scale, letterSpaci
 		m := rasterx.Identity.Translate(posX+dx, posY+dy).Rotate(rotate*math.Pi/180).Scale(scale, scale)
 		gname, p, advance := cursor.fonts[fontIndex].RuneToPaths(r, lastGName, m, kerning)
 		lastGName = gname
+		// Drop a glyph that would extend past the right edge rather than
+		// letting it overhang the box. The advance carries the kern
+		// adjustment and the glyph's own width, so a kerned pair is not
+		// dropped for room it no longer needs.
+		if maxX > 0 && posX+float64(advance.X)/64*scale > maxX {
+			break
+		}
 		cursor.noteRune(fontIndex, r)
 
 		if len(p) > 0 {
@@ -905,13 +933,21 @@ type textAreaLine struct {
 	last bool
 }
 
-// textWidth returns the advance width of s at the given scale.
-func (cursor *IconCursor) textWidth(s string, scale, letterSpacing float64, fontIndex int) float64 {
+// textWidth returns the advance width of s at the given scale, kern pairs and
+// letter-spacing included, as drawTextRun advances the pen.
+func (cursor *IconCursor) textWidth(s string, scale, letterSpacing float64, kerning bool, fontIndex int) float64 {
 	font := &cursor.fonts[fontIndex]
 	sum, n := 0.0, 0
+	lastG := ""
 	for _, r := range s {
 		if g, ok := font.GlyphForRune(r); ok {
+			if len(lastG) > 0 && kerning {
+				if k, ok := font.KernTable[lastG+":"+g.Name]; ok {
+					sum += float64(k) / 64 * scale
+				}
+			}
 			sum += float64(g.Width) / 64 * scale
+			lastG = g.Name
 		}
 		n++
 	}
@@ -923,7 +959,7 @@ func (cursor *IconCursor) textWidth(s string, scale, letterSpacing float64, font
 
 // textAreaLines breaks raw into the lines a <textArea> renders. A forced break
 // starts a new line, and a positive width wraps at word boundaries.
-func (cursor *IconCursor) textAreaLines(raw string, width, scale, letterSpacing float64, fontIndex int) []textAreaLine {
+func (cursor *IconCursor) textAreaLines(raw string, width, scale, letterSpacing float64, kerning bool, fontIndex int) []textAreaLine {
 	var lines []textAreaLine
 	for _, para := range strings.Split(raw, textAreaBreak) {
 		words := strings.Fields(para)
@@ -933,7 +969,7 @@ func (cursor *IconCursor) textAreaLines(raw string, width, scale, letterSpacing 
 		}
 		line := words[0]
 		for _, w := range words[1:] {
-			if width <= 0 || cursor.textWidth(line+" "+w, scale, letterSpacing, fontIndex) <= width {
+			if width <= 0 || cursor.textWidth(line+" "+w, scale, letterSpacing, kerning, fontIndex) <= width {
 				line += " " + w
 				continue
 			}
@@ -954,8 +990,8 @@ func (cursor *IconCursor) writeTextArea(st *state, raw string, scale, letterSpac
 	if ta.hasWidth {
 		maxX = ta.x + ta.width
 	}
-	lineHeight := 1.2 * scale / fontScale
-	for i, line := range cursor.textAreaLines(raw, ta.width, scale, letterSpacing, fontIndex) {
+	lineHeight := ta.lineHeight * scale / fontScale
+	for i, line := range cursor.textAreaLines(raw, ta.width, scale, letterSpacing, kerning, fontIndex) {
 		if ta.hasHeight && float64(i)*lineHeight >= ta.height {
 			break
 		}
@@ -964,7 +1000,7 @@ func (cursor *IconCursor) writeTextArea(st *state, raw string, scale, letterSpac
 		}
 		x, wordSpacing := ta.x, 0.0
 		if ta.hasWidth {
-			slack := ta.width - cursor.textWidth(line.text, scale, letterSpacing, fontIndex)
+			slack := ta.width - cursor.textWidth(line.text, scale, letterSpacing, kerning, fontIndex)
 			switch ta.align {
 			case alignEnd, alignRight:
 				x += slack

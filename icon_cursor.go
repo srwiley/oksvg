@@ -39,6 +39,8 @@ type (
 		x, y, width, height float64
 		hasWidth, hasHeight bool
 		align               string
+		// lineHeight is a multiple of the font-size; 1.2 is the default.
+		lineHeight float64
 	}
 
 	// textPath holds the geometry and layout attributes of a <textPath> element.
