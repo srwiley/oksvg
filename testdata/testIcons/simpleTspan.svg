@@ -14,4 +14,7 @@
     <!-- Nested spans: each level overrides its own style. -->
     <text font-size="65px" fill="black" x="50" y="500">A<tspan fill="blue">B<tspan fill="green">C</tspan>D</tspan>E</text>
 
+    <!-- A span whose text starts with white space keeps one boundary space. -->
+    <text font-size="65px" fill="black" x="50" y="580">Kept:<tspan fill="red"> spaced span</tspan></text>
+
 </svg>

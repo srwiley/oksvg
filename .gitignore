@@ -1,3 +1,5 @@
 /testdata/*.png
 .vscode/settings.json
 .abacusai/*
+go.work
+go.work.sum
