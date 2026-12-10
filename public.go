@@ -239,7 +239,7 @@ var textLayoutAttrs = map[string]bool{
 	"text-align": true, "text-anchor": true, "textLength": true,
 	"lengthAdjust": true, "href": true, "path": true, "d": true,
 	"startOffset": true, "side": true, "method": true, "spacing": true,
-	"line-increment": true, "editable": true,
+	"line-increment": true, "line-height": true, "editable": true,
 }
 
 // writeTextGroup writes the <g> that replaces a text element, keeping every
