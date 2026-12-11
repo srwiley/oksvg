@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -62,7 +63,7 @@ func TestTinyFont(t *testing.T) {
 	}
 
 	compiled := strings.Replace(start, ">", ">\n"+tiny, 1)
-	compiledPath := "testdata/testIcons/tinyFont.svg"
+	compiledPath := "testdata/tinyFont.svg"
 	if err := os.WriteFile(compiledPath, []byte(compiled), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func TestEmbedTinyFont(t *testing.T) {
 		t.Error("compiled SVG is missing the glyph for H")
 	}
 
-	compiledPath := "testdata/testIcons/tinyFontEmbedded.svg"
+	compiledPath := "testdata/tinyFontEmbedded.svg"
 	if err := os.WriteFile(compiledPath, out, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -186,28 +187,36 @@ func TestCompileSVG(t *testing.T) {
 			checkCompiled(t, name, src, out, DrawIconF(t, fonts, path))
 		})
 	}
-
-	t.Run("tinyFontEmbedded", func(t *testing.T) {
-		const start = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
-			`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
-		src, err := os.ReadFile("testdata/testIcons/tinyFontEmbedded.svg")
-		if err != nil {
-			if src, err = EmbedTinyFont(fonts, strings.NewReader(start)); err != nil {
-				t.Fatalf("EmbedTinyFont: %v", err)
-			}
+}
+func TestEmbedSVG(t *testing.T) {
+	fonts := GetFonts(t)
+	const start = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
+	src, err := os.ReadFile("testdata/testIcons/tinyFontEmbedded.svg")
+	if err != nil {
+		if src, err = EmbedTinyFont(fonts, strings.NewReader(start)); err != nil {
+			t.Fatalf("EmbedTinyFont: %v", err)
 		}
-		out, err := CompileSVG(nil, bytes.NewReader(src))
-		if err != nil {
-			t.Fatalf("CompileSVG: %v", err)
-		}
-		checkCompiled(t, "tinyFontEmbedded", src, out,
-			drawSVGBytes(t, fonts, []byte(start)))
-	})
+	}
+	out, err := CompileSVG(nil, bytes.NewReader(src))
+	if err != nil {
+		t.Fatalf("CompileSVG: %v", err)
+	}
+	checkCompiled(t, "tinyFontEmbedded", src, out,
+		drawSVGBytes(t, fonts, []byte(start)))
 }
 
 // checkCompiled asserts that out holds no text element, renders with no font
 // set loaded exactly like want, and saves both the SVG and its render.
 func checkCompiled(t *testing.T, name string, src, out []byte, want image.Image) {
+	t.Helper()
+	checkCompiledTol(t, name, src, out, want, 0, 0)
+}
+
+// checkCompiledTol is checkCompiled allowing pixels to differ by up to
+// maxDelta (16 bit channels) as long as no more than maxDiffFrac of them do.
+func checkCompiledTol(t *testing.T, name string, src, out []byte, want image.Image,
+	maxDelta uint32, maxDiffFrac float64) {
 	t.Helper()
 	for _, bad := range []string{"<text", "<tspan", "<textArea", "<textPath",
 		"<tbreak", "<tiny-font"} {
@@ -225,20 +234,20 @@ func checkCompiled(t *testing.T, name string, src, out []byte, want image.Image)
 	if got.Bounds() != want.Bounds() {
 		t.Fatalf("bounds %v, want %v", got.Bounds(), want.Bounds())
 	}
-	diff, maxDelta := 0, uint32(0)
+	diff, worst := 0, uint32(0)
 	for y := want.Bounds().Min.Y; y < want.Bounds().Max.Y; y++ {
 		for x := want.Bounds().Min.X; x < want.Bounds().Max.X; x++ {
 			r1, g1, b1, a1 := want.At(x, y).RGBA()
 			r2, g2, b2, a2 := got.At(x, y).RGBA()
 			d := max(max(absDiff(r1, r2), absDiff(g1, g2)), max(absDiff(b1, b2), absDiff(a1, a2)))
-			if d != 0 {
+			if d > maxDelta {
 				diff++
-				maxDelta = max(maxDelta, d)
+				worst = max(worst, d)
 			}
 		}
 	}
-	if diff != 0 {
-		t.Errorf("%d pixels differ, max channel delta %d", diff, maxDelta)
+	if limit := int(maxDiffFrac * float64(want.Bounds().Dx()*want.Bounds().Dy())); diff > limit {
+		t.Errorf("%d pixels differ by more than %d, max channel delta %d", diff, maxDelta, worst)
 	}
 	if err := os.WriteFile("testdata/"+name+".compiled.svg", out, 0o644); err != nil {
 		t.Error(err)
@@ -272,6 +281,109 @@ func drawSVGBytes(t *testing.T, fonts []Ttx, data []byte) image.Image {
 	raster := rasterx.NewDasher(w, h, scannerGV)
 	icon.Draw(raster, 1.0)
 	return img
+}
+
+// TestCompile2SVG compiles the text icons into <defs>/<use> SVGs and checks
+// that the compiled bytes render like the original with its fonts.
+func TestCompile2SVG(t *testing.T) {
+	fonts := GetFonts(t)
+	names := []string{"plato", "plato-left", "plato-right", "plato-justify",
+		"textArea", "SimpleText", "multiFont", "simpleTspan", "textPath", "emblem"}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			path := "testdata/testIcons/" + name + ".svg"
+			src, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := Compile2SVG(fonts, bytes.NewReader(src))
+			if err != nil {
+				t.Fatalf("Compile2SVG: %v", err)
+			}
+			if !bytes.Contains(out, []byte("<defs>")) || !bytes.Contains(out, []byte("<use ")) {
+				t.Error("compiled SVG has no defs or use element")
+			}
+			checkCompiledTol(t, name+"-use", src, out, DrawIconF(t, fonts, path), 16*257, 0.005)
+		})
+	}
+
+	t.Run("tinyFontEmbedded", func(t *testing.T) {
+		const start = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
+			`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
+		src, err := os.ReadFile("testdata/testIcons/tinyFontEmbedded.svg")
+		if err != nil {
+			if src, err = EmbedTinyFont(fonts, strings.NewReader(start)); err != nil {
+				t.Fatalf("EmbedTinyFont: %v", err)
+			}
+		}
+		out, err := Compile2SVG(nil, bytes.NewReader(src))
+		if err != nil {
+			t.Fatalf("Compile2SVG: %v", err)
+		}
+		checkCompiledTol(t, "tinyFontEmbedded-use", src, out,
+			drawSVGBytes(t, fonts, []byte(start)), 16*257, 0.005)
+	})
+
+	t.Run("textTransform", func(t *testing.T) {
+		const src = `<svg viewBox="0 0 200 60" xmlns="http://www.w3.org/2000/svg">` +
+			`<text x="5" y="28" font-size="24" font-name="luxirr"` +
+			` transform="rotate(10 100 30)">Hello</text></svg>`
+		out, err := Compile2SVG(fonts, strings.NewReader(src))
+		if err != nil {
+			t.Fatalf("Compile2SVG: %v", err)
+		}
+		checkCompiledTol(t, "textTransform-use", []byte(src), out,
+			drawSVGBytes(t, fonts, []byte(src)), 16*257, 0.005)
+	})
+}
+
+// TestCompile2SVGReusesGlyphs checks that a repeated letter shares one glyph
+// definition and that each definition is emitted once.
+func TestCompile2SVGReusesGlyphs(t *testing.T) {
+	const src = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
+
+	out, err := Compile2SVG(GetFonts(t), strings.NewReader(src))
+	if err != nil {
+		t.Fatalf("Compile2SVG: %v", err)
+	}
+	defs := bytes.Count(out, []byte("<path id="))
+	uses := bytes.Count(out, []byte("<use "))
+	if defs == 0 || defs >= uses {
+		t.Errorf("%d glyph definitions for %d uses, want fewer definitions", defs, uses)
+	}
+	seen := make(map[string]bool)
+	for _, m := range regexp.MustCompile(`<path id="([^"]+)"`).FindAllSubmatch(out, -1) {
+		if seen[string(m[1])] {
+			t.Errorf("glyph %q defined more than once", m[1])
+		}
+		seen[string(m[1])] = true
+	}
+}
+
+// TestCompile2SVGErrors covers a stream that cannot be read and malformed XML.
+func TestCompile2SVGErrors(t *testing.T) {
+	if _, err := Compile2SVG(nil, errReader{}); err == nil {
+		t.Error("expected an error for an unreadable stream")
+	}
+	if _, err := Compile2SVG(GetFonts(t),
+		strings.NewReader(`<svg>&undefined;</svg>`)); err == nil {
+		t.Error("expected an error for malformed XML")
+	}
+}
+
+// TestCompile2SVGNoText checks that an SVG with no text is returned unchanged.
+func TestCompile2SVGNoText(t *testing.T) {
+	const start = `<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">` +
+		`<rect x="0" y="0" width="10" height="10"/></svg>`
+
+	out, err := Compile2SVG(GetFonts(t), strings.NewReader(start))
+	if err != nil {
+		t.Fatalf("Compile2SVG: %v", err)
+	}
+	if string(out) != start {
+		t.Errorf("expected the SVG unchanged, got %q", out)
+	}
 }
 
 // TestCompileSVGErrors covers a stream that cannot be read and malformed XML.

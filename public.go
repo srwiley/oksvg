@@ -156,14 +156,23 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: read data: %v", errParamMismatch, err)
 	}
-
 	cursor := NewIconCursor()
 	cursor.SetFonts(fonts)
+	return compileSVG(cursor, data,
+		func() int { return len(cursor.icon.SVGPaths) },
+		func(out *bytes.Buffer, n int) { writeTextPaths(out, cursor.icon.SVGPaths, n) })
+}
+
+// compileSVG rewrites the text in data, calling writeGlyphs to emit the glyph
+// output recorded since index n whenever a text element starts or ends. count
+// returns the current number of recorded glyphs.
+func compileSVG(cursor *IconCursor, data []byte, count func() int,
+	writeGlyphs func(out *bytes.Buffer, n int)) ([]byte, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.CharsetReader = NewReaderLabel
 
 	out := bytes.NewBuffer(make([]byte, 0, len(data)))
-	var pending bytes.Buffer // glyph paths of text inside <defs>
+	var pending bytes.Buffer // glyph output of text inside <defs>
 	var prev int64
 	textDepth, fontDepth, defsDepth := 0, 0, 0
 	for {
@@ -175,12 +184,12 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 			return nil, fmt.Errorf("%w: load: %v", errParamMismatch, err)
 		}
 		off := decoder.InputOffset()
-		n := len(cursor.icon.SVGPaths)
+		n := count()
 		if err := cursor.readToken(t); err != nil {
 			return nil, fmt.Errorf("%w: load: %v", errParamMismatch, err)
 		}
 		inText, inFont := textDepth > 0, fontDepth > 0
-		// The reader draws text inside <defs>, so its paths have to land
+		// The reader draws text inside <defs>, so its output has to land
 		// outside the definitions to render the same.
 		textOut := out
 		if defsDepth > 0 {
@@ -197,7 +206,7 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 				textDepth++
 			case "text", "tspan", "textPath", "textArea":
 				// A span flushes its parent's pending text on its start tag.
-				writeTextPaths(textOut, cursor.icon.SVGPaths, n)
+				writeGlyphs(textOut, n)
 				writeTextGroup(textOut, se.Attr)
 				textDepth++
 			}
@@ -210,7 +219,7 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 			case "tbreak":
 				textDepth--
 			case "text", "tspan", "textPath", "textArea":
-				writeTextPaths(textOut, cursor.icon.SVGPaths, n)
+				writeGlyphs(textOut, n)
 				textOut.WriteString("</g>")
 				textDepth--
 			}
@@ -227,6 +236,104 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 		}
 	}
 	return out.Bytes(), nil
+}
+
+// Compile2SVG compiles an SVG that draws text into an equivalent SVG in which
+// every text element is replaced by <g> and <use> elements and each glyph is
+// defined once in a <defs> block. Kerning is folded into the <use> placement,
+// so a glyph is defined once per font and letter. The fonts supply the glyph
+// data, and a <tiny-font> embedded in the SVG supplies its own, so fonts may
+// be nil. Text that has no font available compiles to nothing, exactly as it
+// renders. Non-text content is copied unchanged.
+func Compile2SVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(stream)
+	if err != nil {
+		return nil, fmt.Errorf("%w: read data: %v", errParamMismatch, err)
+	}
+	svgEnd, err := svgStartTagEnd(data)
+	if err != nil {
+		return nil, err
+	}
+
+	cursor := NewIconCursor()
+	cursor.SetFonts(fonts)
+	cursor.recordGlyphs = true
+	ids := make(map[glyphKey]string)
+	var order []glyphKey
+	useID := func(g glyphPlacement) string {
+		k := glyphKey{g.fontIndex, g.name}
+		id, ok := ids[k]
+		if !ok {
+			id = "glyph" + strconv.Itoa(len(order))
+			ids[k] = id
+			order = append(order, k)
+		}
+		return id
+	}
+	out, err := compileSVG(cursor, data,
+		func() int { return len(cursor.glyphs) },
+		func(out *bytes.Buffer, n int) {
+			for _, g := range cursor.glyphs[n:] {
+				out.WriteString("<use href=\"#")
+				out.WriteString(useID(g))
+				out.WriteString("\" transform=\"")
+				writeMatrix(out, g.m)
+				out.WriteString("\"/>\n")
+			}
+		})
+	if err != nil {
+		return nil, err
+	}
+	if len(order) == 0 {
+		return out, nil
+	}
+	defs := glyphDefs(cursor.fonts, order, ids)
+	res := make([]byte, 0, len(out)+len(defs))
+	res = append(res, out[:svgEnd]...)
+	res = append(res, defs...)
+	res = append(res, out[svgEnd:]...)
+	return res, nil
+}
+
+// glyphKey identifies a glyph definition by font and glyph name.
+type glyphKey struct {
+	fontIndex int
+	name      string
+}
+
+// glyphDefs writes the <defs> block holding one path per glyph in order.
+func glyphDefs(fonts []Ttx, order []glyphKey, ids map[glyphKey]string) []byte {
+	var b bytes.Buffer
+	b.WriteString("<defs>\n")
+	for _, k := range order {
+		g, ok := fonts[k.fontIndex].GlyphTable[k.name]
+		if !ok {
+			continue
+		}
+		var p rasterx.Path
+		for _, c := range g.Contours {
+			c.ContourToPath(fixed.Point26_6{}, &p)
+		}
+		b.WriteString("<path id=\"")
+		b.WriteString(ids[k])
+		b.WriteString("\" d=\"")
+		b.WriteString(svgPathData(p))
+		b.WriteString("\"/>\n")
+	}
+	b.WriteString("</defs>\n")
+	return b.Bytes()
+}
+
+// writeMatrix writes m as an SVG matrix transform.
+func writeMatrix(b *bytes.Buffer, m rasterx.Matrix2D) {
+	b.WriteString("matrix(")
+	for i, v := range [6]float64{m.A, m.B, m.C, m.D, m.E, m.F} {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.FormatFloat(v, 'f', -1, 64))
+	}
+	b.WriteByte(')')
 }
 
 // textLayoutAttrs are the attributes that only lay text out, so the <g> that

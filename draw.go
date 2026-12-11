@@ -894,7 +894,7 @@ func (cursor *IconCursor) drawTextRun(st *state, text string, scale, letterSpaci
 		}
 
 		m := rasterx.Identity.Translate(posX+dx, posY+dy).Rotate(rotate*math.Pi/180).Scale(scale, scale)
-		gname, p, advance := cursor.fonts[fontIndex].RuneToPaths(r, lastGName, m, kerning)
+		gname, p, advance, kern := cursor.fonts[fontIndex].runeToPaths(r, lastGName, m, kerning)
 		lastGName = gname
 		// Drop a glyph that would extend past the right edge rather than
 		// letting it overhang the box. The advance carries the kern
@@ -905,7 +905,12 @@ func (cursor *IconCursor) drawTextRun(st *state, text string, scale, letterSpaci
 		}
 		cursor.noteRune(fontIndex, r)
 
-		if len(p) > 0 {
+		if cursor.recordGlyphs {
+			if gname != "" {
+				cursor.glyphs = append(cursor.glyphs, glyphPlacement{
+					fontIndex, gname, m.Translate(float64(kern)/64, 0)})
+			}
+		} else if len(p) > 0 {
 			allPaths = append(allPaths, p...)
 		}
 
@@ -1230,10 +1235,17 @@ func (cursor *IconCursor) writeTextPath(st *state, text string, scale, letterSpa
 		angle := math.Atan2(ty, tx)
 		m := rasterx.Identity.Translate(px, py).Rotate(angle).
 			Scale(scale*glyphScale, scale)
-		gname, p, _ := font.RuneToPaths(r, lastGName, m, kerning)
+		gname, p, _, kern := font.runeToPaths(r, lastGName, m, kerning)
 		lastGName = gname
 		cursor.noteRune(fontIndex, r)
-		allPaths = append(allPaths, p...)
+		if cursor.recordGlyphs {
+			if gname != "" {
+				cursor.glyphs = append(cursor.glyphs, glyphPlacement{
+					fontIndex, gname, m.Translate(float64(kern)/64, 0)})
+			}
+		} else {
+			allPaths = append(allPaths, p...)
+		}
 	}
 	if len(allPaths) > 0 {
 		cursor.icon.SVGPaths = append(cursor.icon.SVGPaths, SvgPath{st.style, allPaths})

@@ -403,8 +403,15 @@ func (ttx *Ttx) GlyphForRune(tk rune) (g Glyph, ok bool) {
 }
 
 // RuneToPaths converts a rune to a path in the font's units, transformed by m.
-// It returns the path, the total advance and the number of runes consumed.
+// It returns the glyph name, the path and the total advance.
 func (ttx *Ttx) RuneToPaths(r rune, lastG string, m rasterx.Matrix2D, useKerning bool) (gname string, p rasterx.Path, advance fixed.Point26_6) {
+	gname, p, advance, _ = ttx.runeToPaths(r, lastG, m, useKerning)
+	return
+}
+
+// runeToPaths is RuneToPaths, also returning the kerning adjustment applied to
+// the glyph origin, so a caller can place the glyph without baking it in.
+func (ttx *Ttx) runeToPaths(r rune, lastG string, m rasterx.Matrix2D, useKerning bool) (gname string, p rasterx.Path, advance fixed.Point26_6, kern fixed.Int26_6) {
 	q := &rasterx.MatrixAdder{M: m, Adder: &p}
 	g, ok := ttx.GlyphForRune(r)
 	if !ok {
@@ -412,16 +419,15 @@ func (ttx *Ttx) RuneToPaths(r rune, lastG string, m rasterx.Matrix2D, useKerning
 	}
 	gname = g.Name
 	if len(lastG) > 0 && useKerning {
-		kern, gotkval := ttx.KernTable[lastG+":"+g.Name]
-		if gotkval {
-			advance.X += fixed.Int26_6(int(kern))
+		if k, ok := ttx.KernTable[lastG+":"+g.Name]; ok {
+			kern = fixed.Int26_6(k)
 		}
 	}
+	advance.X = kern
 	for _, c := range g.Contours {
 		c.ContourToPath(advance, q)
 	}
 	advance.X += fixed.Int26_6(int(g.Width))
-	lastG = g.Name
 	return
 }
 

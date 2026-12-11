@@ -1,4 +1,5 @@
 /testdata/*.png
+/testdata/*.svg
 .vscode/settings.json
 .abacusai/*
 .clinerules
