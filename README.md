@@ -33,28 +33,34 @@ oksvg requires the following imports which are not included in the go standard l
 * golang.org/x/image/math/fixed
 
 
-
 oksvg also requires the rasterx package located here:
 
 * github.com/srwiley/rasterx
 
-### OKSVG update:
-After a four year hiatus an updated version of OKSVG has been released on 11/2026.
-Several bug fixes and enhancements were made (see Monad pull request),
-as well as limited support for the text. This feature is still being developed.
-And, yes, AI is helping, although the main author is responsible for guiding the prompts and reviewing every commit.
-
 ## New: Text features
 
 To use the new text features of oksvg, the user must load font files in the .ttx format.
-Load each font with a call to `ParseTTX(filepathName string)` this will parse the ttx file and store the root file name minus the .ttx suffix into the Ttx.Name field.  Set the IconCursor.SetFonts = to a slice of the loaded Ttx structs. Without fonts, `<text>`, `<tspan>`
+Load each font with a call to `ParseTTX(filepathName string)` this will parse the ttx file and store the root file name minus the .ttx suffix into the Ttx.Name field.  Set the IconCursor.SetFonts = to a slice of the loaded Ttx structs. Without fonts, `<text>`, `<tspan>`, `<textArea>`,
 and `<textPath>` elements are skipped. See `GetFonts` near the top of `fonts_test.go` for a simple
 example of loading a font set.
 
-Because oksvg does not implement CSS, the `kerning` attribute is still honoured
+Because oksvg does not implement CSS, the `kerning` attribute is still honored
 rather than the CSS `font-kerning` property. The non-standard `font-name` attribute
 is also supported, giving explicit control over which loaded font is used: its value
 is matched against `Ttx.Name`, and the matching font is used within that element. An unknown name falls back to the first loaded font.
+
+### Embedding text with EmbedText
+
+Have you ever created an image with a fancy, but rare font, and want it to appear the same on all systems whether or not the font is installed? We got you!
+
+ `EmbedText(fonts, stream, embedType)` bakes the glyphs
+straight into your SVG, so once it is embedded oksvg no longer needs the font loaded
+to render the PNG — the artwork stands entirely on its own! The `embedType` argument picks
+the flavor by its first letter: `"tiny"` embeds a `<tiny-font>` declaration, `"path"`
+replaces every text element with plain `<path>` outlines, and `"defs"` (the default)
+defines each glyph once in `<defs>` and places it with `<use>`. Do keep one thing in
+mind: the tiny option only draws text in SVG renderers that understand tiny-font elements,
+while the defs and paths options draw in any standard SVG renderer. The defs options has a little more overhead than path and creates a more complex svg, but it will create a much smaller size file if there is a lot of text.
 
 
 
