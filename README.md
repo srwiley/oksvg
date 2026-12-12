@@ -53,7 +53,7 @@ is matched against `Ttx.Name`, and the matching font is used within that element
 
 Have you ever created an image with a fancy, but rare font, and want it to appear the same on all systems whether or not the font is installed? We got you!
 
- `EmbedText(fonts, stream, embedType)` bakes the glyphs
+ `EmbedText(fonts, stream, embedType)` and its helper function `EmbedFileText(fonts, fileIn, fileOut, embedType)`, bakes the glyphs
 straight into your SVG, so once it is embedded oksvg no longer needs the font loaded
 to render the PNG — the artwork stands entirely on its own! The `embedType` argument picks
 the flavor by its first letter: `"tiny"` embeds a `<tiny-font>` declaration, `"path"`

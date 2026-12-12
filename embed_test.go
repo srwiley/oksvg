@@ -5,6 +5,7 @@ import (
 	"image"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,6 +13,47 @@ import (
 	. "github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
 )
+
+// TestTinyFontSkipsMissingGlyphs checks that a rune the font has no glyph for
+// is recorded but left out of the declaration.
+func TestTinyFontSkipsMissingGlyphs(t *testing.T) {
+	const svg = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="5" y="28" font-size="20" font-name="luxirr">Hi 世界</text></svg>`
+
+	cursor := NewIconCursor()
+	cursor.SetFonts(GetFonts(t))
+	if _, err := cursor.ReadIconStream(strings.NewReader(svg), WarnErrorMode); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	tiny := cursor.TinyFontSVG()
+	if tiny == "" {
+		t.Fatal("expected a declaration for the glyphs that did render")
+	}
+	if strings.Contains(tiny, `code="19990"`) {
+		t.Error("tiny-font contains a glyph the font does not have")
+	}
+	SaveIconF(t, GetFonts(t), "testdata/testIcons/percentsTest.svg")
+}
+
+// TestEmbedTextTinyMultiCodeGlyph checks that a glyph reachable from more than
+// one code keeps the code the text uses. third-street maps both 32 and 160 to
+// its space glyph, and emitting the wrong one dropped the spaces.
+func TestEmbedTextTinyMultiCodeGlyph(t *testing.T) {
+	fonts := GetFonts(t)
+	const src = `<svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg">` +
+		`<text font-size="60" font-name="third-street" x="10" y="120">if you don't come back.</text></svg>`
+
+	out, err := EmbedText(fonts, strings.NewReader(src), "tiny")
+	if err != nil {
+		t.Fatalf("EmbedText: %v", err)
+	}
+	if !bytes.Contains(out, []byte(`code="32"`)) {
+		t.Error("tiny-font has no glyph for the space code")
+	}
+	if !sameImage(drawSVGBytes(t, fonts, []byte(src)), drawSVGBytes(t, nil, out)) {
+		t.Error("tiny-font render differs from the font render")
+	}
+}
 
 // TestEmbedTextModes checks that the first letter of the text argument selects
 // the embedding, ignoring case, and that anything else selects defs.
@@ -46,6 +88,73 @@ func TestEmbedTextModes(t *testing.T) {
 				t.Errorf("EmbedText(%q) output has no %s", tc.text, tc.want)
 			}
 		})
+	}
+}
+
+// TestEmbedFileText checks that EmbedFileText reads fileIn, embeds the glyphs
+// and writes the result to fileOut.
+func TestEmbedFileText(t *testing.T) {
+	const src = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="5" y="28" font-size="24" font-name="luxirr">Hi</text></svg>`
+
+	testCases := []struct {
+		name string
+		text string
+		want string
+	}{
+		{"tiny", "tiny", "<tiny-font"},
+		{"path", "path", "<path d="},
+		{"defs", "defs", "<defs>"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			in := filepath.Join(dir, "in.svg")
+			out := filepath.Join(dir, "out.svg")
+			if err := os.WriteFile(in, []byte(src), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := EmbedFileText(GetFonts(t), in, out, tc.text); err != nil {
+				t.Fatalf("EmbedFileText(%q): %v", tc.text, err)
+			}
+			data, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Contains(data, []byte(tc.want)) {
+				t.Errorf("EmbedFileText(%q) output has no %s", tc.text, tc.want)
+			}
+		})
+	}
+}
+
+// TestEmbedFileTextErrors covers a missing input file, a document that is not
+// an SVG, and an output file that cannot be written.
+func TestEmbedFileTextErrors(t *testing.T) {
+	const src = `<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">` +
+		`<rect x="0" y="0" width="10" height="10"/></svg>`
+
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in.svg")
+	out := filepath.Join(dir, "out.svg")
+	if err := os.WriteFile(in, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := EmbedFileText(GetFonts(t), filepath.Join(dir, "missing.svg"), out, "tiny"); err == nil {
+		t.Error("expected an error for a missing input file")
+	}
+	if err := os.WriteFile(in, []byte(`<html></html>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := EmbedFileText(GetFonts(t), in, out, "tiny"); err == nil {
+		t.Error("expected an error for a document that is not an SVG")
+	}
+	if err := os.WriteFile(in, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := EmbedFileText(GetFonts(t), in, filepath.Join(dir, "nodir", "out.svg"), "tiny"); err == nil {
+		t.Error("expected an error for an unwritable output file")
 	}
 }
 

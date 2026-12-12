@@ -153,27 +153,6 @@ func TestTinyFontErrors(t *testing.T) {
 	}
 }
 
-// TestTinyFontSkipsMissingGlyphs checks that a rune the font has no glyph for
-// is recorded but left out of the declaration.
-func TestTinyFontSkipsMissingGlyphs(t *testing.T) {
-	const svg = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">` +
-		`<text x="5" y="28" font-size="20" font-name="luxirr">Hi 世界</text></svg>`
-
-	cursor := NewIconCursor()
-	cursor.SetFonts(GetFonts(t))
-	if _, err := cursor.ReadIconStream(strings.NewReader(svg), WarnErrorMode); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	tiny := cursor.TinyFontSVG()
-	if tiny == "" {
-		t.Fatal("expected a declaration for the glyphs that did render")
-	}
-	if strings.Contains(tiny, `code="19990"`) {
-		t.Error("tiny-font contains a glyph the font does not have")
-	}
-	SaveIconF(t, GetFonts(t), "testdata/testIcons/percentsTest.svg")
-}
-
 func GetFonts(t *testing.T) (fonts []Ttx) {
 	fs := []string{
 		"testdata/testfonts/luxisr.ttx",
@@ -195,23 +174,6 @@ func GetFonts(t *testing.T) (fonts []Ttx) {
 		tx.Name = strings.TrimSuffix(filename, filepath.Ext(filename))
 		fonts = append(fonts, tx)
 	}
-	return
-}
-
-func SaveAsSVG(filename string, p rasterx.Path) (err error) {
-	fout, errf := os.Create(filename)
-	if errf != nil {
-		return errf
-	}
-	defer fout.Close()
-	fmt.Fprintf(fout, "<svg width=\"15cm\" height=\"8cm\" viewBox=\"%d %d %d %d\" ",
-		-400, -700, 8000, 1000)
-	fmt.Fprintf(fout, "xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\">\n")
-	fmt.Fprintf(fout, "<title>ttx letter %s</title>", "hello")
-	fmt.Fprintf(fout, "<circle cx=\"0\" cy=\"0\" r=\"35\" fill = \"red\"/>\n")
-	fmt.Fprintf(fout, "<path d=\"")
-	fmt.Fprintf(fout, "%s", p.ToSVGPath())
-	fmt.Fprintf(fout, "\" fill = \"black\"  />\n</svg>\n")
 	return
 }
 

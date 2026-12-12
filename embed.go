@@ -22,7 +22,9 @@ import (
 // The text argument selects how the glyphs are embedded, by its first letter:
 //
 //   - "tiny" embeds a <tiny-font> element holding the glyphs the document
-//     renders, leaving the text elements in place.
+//     renders, leaving the text elements in place. <tiny-font> is an oksvg
+//     extension, so only oksvg draws the text; a browser falls back to its
+//     default font. Use "path" or "defs" for output a browser renders.
 //   - "path" replaces every text element with <g> and <path> elements holding
 //     the glyph outlines.
 //   - "defs" replaces every text element with <g> and <use> elements and
@@ -258,7 +260,11 @@ type glyphKey struct {
 	name      string
 }
 
-// glyphDefs writes the <defs> block holding one path per glyph in order.
+// glyphDefs writes the <defs> block holding one path per glyph in order. Each
+// path carries vector-effect="non-scaling-stroke": the glyph outline is in font
+// units and the <use> that places it scales those units to user space, so
+// without it a stroke-width of 1 would be scaled up by the same factor and the
+// text would render with a much thicker stroke than the original.
 func glyphDefs(fonts []Ttx, order []glyphKey, ids map[glyphKey]string) []byte {
 	var b bytes.Buffer
 	b.WriteString("<defs>\n")
@@ -273,7 +279,7 @@ func glyphDefs(fonts []Ttx, order []glyphKey, ids map[glyphKey]string) []byte {
 		}
 		b.WriteString("<path id=\"")
 		b.WriteString(ids[k])
-		b.WriteString("\" d=\"")
+		b.WriteString("\" vector-effect=\"non-scaling-stroke\" d=\"")
 		b.WriteString(svgPathData(p))
 		b.WriteString("\"/>\n")
 	}

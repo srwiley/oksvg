@@ -207,7 +207,7 @@ func (c *IconCursor) TinyFontSVG() string {
 			fmt.Fprintf(&b, "  <glyph name=%q code=\"%d\" width=\"%d\" height=\"%d\"\n"+
 				"         lsb=\"%d\" tsb=\"%d\" xmin=\"%d\" ymin=\"%d\"\n"+
 				"         xmax=\"%d\" ymax=\"%d\">\n",
-				g.Name, g.Code, g.Width, g.Height, g.Lsb, g.Tsb, g.MinX, g.MinY, g.MaxX, g.MaxY)
+				g.Name, code, g.Width, g.Height, g.Lsb, g.Tsb, g.MinX, g.MinY, g.MaxX, g.MaxY)
 			for _, ct := range g.Contours {
 				b.WriteString("    <contour>\n")
 				for _, p := range ct {

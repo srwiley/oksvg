@@ -103,6 +103,22 @@ func ReadIcon(iconFile string, errMode ...ErrorMode) (*SvgIcon, error) {
 	return ReadIconStream(fin, errMode...)
 }
 
+// EmbedFileText compiles the SVG in fileIn with EmbedText and writes the
+// result to fileOut. The fonts supply the glyph data, and embedType selects
+// how the glyphs are embedded, as EmbedText documents.
+func EmbedFileText(fonts []Ttx, fileIn, fileOut, embedType string) error {
+	fin, err := os.Open(fileIn)
+	if err != nil {
+		return err
+	}
+	defer fin.Close()
+	out, err := EmbedText(fonts, fin, embedType)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(fileOut, out, 0o644)
+}
+
 // ParseSVGColor parses an SVG color string in all forms
 // including all SVG1.1 names, obtained from the image.colornames package
 func ParseSVGColor(colorStr string) (color.Color, error) {

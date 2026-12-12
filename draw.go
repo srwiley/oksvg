@@ -995,7 +995,11 @@ func (cursor *IconCursor) writeTextArea(st *state, raw string, scale, letterSpac
 	if ta.hasWidth {
 		maxX = ta.x + ta.width
 	}
-	lineHeight := ta.lineHeight * scale / fontScale
+	// The em in user units is the font's units-per-em at the glyph scale, not
+	// the font-size: glyph outlines are 26.6 fixed point, so a font unit is
+	// 1/64 of a user unit before scale is applied. Using the font-size here
+	// spaces the lines too far apart whenever units-per-em is not 64*fontSize.
+	lineHeight := ta.lineHeight * float64(cursor.fonts[fontIndex].UnitsPerEm) / 64 * scale
 	for i, line := range cursor.textAreaLines(raw, ta.width, scale, letterSpacing, kerning, fontIndex) {
 		if ta.hasHeight && float64(i)*lineHeight >= ta.height {
 			break
