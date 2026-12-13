@@ -2,7 +2,7 @@
 
 ## v0.1.0 — 2026-12-12
 
-First semver tag. Fifty-seven commits since `checkpoint-2026-11-28`, 74 files,
+Fifty-seven commits since `checkpoint-2026-11-28`, 74 files,
 +9,313/−1,154, from seven authors.
 
 ### Text embedding
