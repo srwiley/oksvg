@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 — 2026-12-12
 
-Fifty-seven commits since `checkpoint-2026-11-28`, 74 files, +9,313/−1,154.
+First semver tag. Fifty-seven commits since `checkpoint-2026-11-28`, 74 files,
++9,313/−1,154, from seven authors.
 
 ### Text embedding
 
