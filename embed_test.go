@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	. "github.com/srwiley/oksvg"
-	"github.com/srwiley/rasterx"
 )
 
 // TestTinyFontSkipsMissingGlyphs checks that a rune the font has no glyph for
@@ -21,7 +20,7 @@ func TestTinyFontSkipsMissingGlyphs(t *testing.T) {
 		`<text x="5" y="28" font-size="20" font-name="luxirr">Hi 世界</text></svg>`
 
 	cursor := NewIconCursor()
-	cursor.SetFonts(GetFonts(t))
+	cursor.SetFonts(testFonts(t))
 	if _, err := cursor.ReadIconStream(strings.NewReader(svg), WarnErrorMode); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -32,14 +31,14 @@ func TestTinyFontSkipsMissingGlyphs(t *testing.T) {
 	if strings.Contains(tiny, `code="19990"`) {
 		t.Error("tiny-font contains a glyph the font does not have")
 	}
-	SaveIconF(t, GetFonts(t), "testdata/testIcons/percentsTest.svg")
+	saveIcon(t, "testdata/testIcons/percentsTest.svg", testFonts(t)...)
 }
 
 // TestEmbedTextTinyMultiCodeGlyph checks that a glyph reachable from more than
 // one code keeps the code the text uses. third-street maps both 32 and 160 to
 // its space glyph, and emitting the wrong one dropped the spaces.
 func TestEmbedTextTinyMultiCodeGlyph(t *testing.T) {
-	fonts := GetFonts(t)
+	fonts := testFonts(t)
 	const src = `<svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg">` +
 		`<text font-size="60" font-name="third-street" x="10" y="120">if you don't come back.</text></svg>`
 
@@ -50,7 +49,7 @@ func TestEmbedTextTinyMultiCodeGlyph(t *testing.T) {
 	if !bytes.Contains(out, []byte(`code="32"`)) {
 		t.Error("tiny-font has no glyph for the space code")
 	}
-	if !sameImage(drawSVGBytes(t, fonts, []byte(src)), drawSVGBytes(t, nil, out)) {
+	if !sameImage(drawSVGBytes(t, []byte(src), fonts...), drawSVGBytes(t, out)) {
 		t.Error("tiny-font render differs from the font render")
 	}
 }
@@ -80,7 +79,7 @@ func TestEmbedTextModes(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.text, func(t *testing.T) {
-			out, err := EmbedText(GetFonts(t), strings.NewReader(src), tc.text)
+			out, err := EmbedText(testFonts(t), strings.NewReader(src), tc.text)
 			if err != nil {
 				t.Fatalf("EmbedText(%q): %v", tc.text, err)
 			}
@@ -115,7 +114,7 @@ func TestEmbedFileText(t *testing.T) {
 			if err := os.WriteFile(in, []byte(src), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if err := EmbedFileText(GetFonts(t), in, out, tc.text); err != nil {
+			if err := EmbedFileText(testFonts(t), in, out, tc.text); err != nil {
 				t.Fatalf("EmbedFileText(%q): %v", tc.text, err)
 			}
 			data, err := os.ReadFile(out)
@@ -141,19 +140,19 @@ func TestEmbedFileTextErrors(t *testing.T) {
 	if err := os.WriteFile(in, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := EmbedFileText(GetFonts(t), filepath.Join(dir, "missing.svg"), out, "tiny"); err == nil {
+	if err := EmbedFileText(testFonts(t), filepath.Join(dir, "missing.svg"), out, "tiny"); err == nil {
 		t.Error("expected an error for a missing input file")
 	}
 	if err := os.WriteFile(in, []byte(`<html></html>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := EmbedFileText(GetFonts(t), in, out, "tiny"); err == nil {
+	if err := EmbedFileText(testFonts(t), in, out, "tiny"); err == nil {
 		t.Error("expected an error for a document that is not an SVG")
 	}
 	if err := os.WriteFile(in, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := EmbedFileText(GetFonts(t), in, filepath.Join(dir, "nodir", "out.svg"), "tiny"); err == nil {
+	if err := EmbedFileText(testFonts(t), in, filepath.Join(dir, "nodir", "out.svg"), "tiny"); err == nil {
 		t.Error("expected an error for an unwritable output file")
 	}
 }
@@ -165,7 +164,7 @@ func TestEmbedTextTiny(t *testing.T) {
 	const start = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
 		`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
 
-	out, err := EmbedText(GetFonts(t), strings.NewReader(start), "tiny")
+	out, err := EmbedText(testFonts(t), strings.NewReader(start), "tiny")
 	if err != nil {
 		t.Fatalf("EmbedText: %v", err)
 	}
@@ -186,7 +185,7 @@ func TestEmbedTextTiny(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	img := DrawIcon(t, compiledPath)
+	img := drawFile(t, compiledPath)
 	if img == nil {
 		t.Fatal("compiled SVG did not render")
 	}
@@ -201,7 +200,7 @@ func TestEmbedTextTiny(t *testing.T) {
 	if ink == 0 {
 		t.Fatal("compiled SVG drew no text without a font set")
 	}
-	if err := SaveToPngFile("testdata/tinyFontEmbedded.svg.png", img); err != nil {
+	if err := savePNG("testdata/tinyFontEmbedded.svg.png", img); err != nil {
 		t.Error(err)
 	}
 }
@@ -211,7 +210,7 @@ func TestEmbedTextTinyNoText(t *testing.T) {
 	const start = `<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">` +
 		`<rect x="0" y="0" width="10" height="10"/></svg>`
 
-	out, err := EmbedText(GetFonts(t), strings.NewReader(start), "tiny")
+	out, err := EmbedText(testFonts(t), strings.NewReader(start), "tiny")
 	if err != nil {
 		t.Fatalf("EmbedText: %v", err)
 	}
@@ -226,10 +225,10 @@ func TestEmbedTextTinyErrors(t *testing.T) {
 	if _, err := EmbedText(nil, errReader{}, "tiny"); err == nil {
 		t.Error("expected an error for an unreadable stream")
 	}
-	if _, err := EmbedText(GetFonts(t), strings.NewReader(`<html></html>`), "tiny"); err == nil {
+	if _, err := EmbedText(testFonts(t), strings.NewReader(`<html></html>`), "tiny"); err == nil {
 		t.Error("expected an error for a document that is not an SVG")
 	}
-	if _, err := EmbedText(GetFonts(t),
+	if _, err := EmbedText(testFonts(t),
 		strings.NewReader(`<svg>&undefined;</svg>`), "tiny"); err == nil {
 		t.Error("expected an error for malformed XML")
 	}
@@ -239,7 +238,7 @@ func TestEmbedTextTinyErrors(t *testing.T) {
 // that the compiled bytes render pixel for pixel like the original with its
 // fonts.
 func TestEmbedTextPaths(t *testing.T) {
-	fonts := GetFonts(t)
+	fonts := testFonts(t)
 	names := []string{"plato", "plato-left", "plato-right", "plato-justify",
 		"textArea", "SimpleText", "multiFont", "simpleTspan", "textPath", "emblem"}
 	for _, name := range names {
@@ -253,7 +252,7 @@ func TestEmbedTextPaths(t *testing.T) {
 			if err != nil {
 				t.Fatalf("EmbedText: %v", err)
 			}
-			checkCompiled(t, name, src, out, DrawIconF(t, fonts, path))
+			checkCompiled(t, name, src, out, drawFile(t, path, fonts...))
 		})
 	}
 }
@@ -261,7 +260,7 @@ func TestEmbedTextPaths(t *testing.T) {
 // TestEmbedTextPathsEmbedded compiles an SVG carrying a tiny-font into plain
 // paths using only the embedded glyphs.
 func TestEmbedTextPathsEmbedded(t *testing.T) {
-	fonts := GetFonts(t)
+	fonts := testFonts(t)
 	const start = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
 		`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
 	src, err := os.ReadFile("testdata/testIcons/tinyFontEmbedded.svg")
@@ -275,13 +274,13 @@ func TestEmbedTextPathsEmbedded(t *testing.T) {
 		t.Fatalf("EmbedText: %v", err)
 	}
 	checkCompiled(t, "tinyFontEmbedded", src, out,
-		drawSVGBytes(t, fonts, []byte(start)))
+		drawSVGBytes(t, []byte(start), fonts...))
 }
 
 // TestEmbedTextDefs compiles the text icons into <defs>/<use> SVGs and checks
 // that the compiled bytes render like the original with its fonts.
 func TestEmbedTextDefs(t *testing.T) {
-	fonts := GetFonts(t)
+	fonts := testFonts(t)
 	names := []string{"plato", "plato-left", "plato-right", "plato-justify",
 		"textArea", "SimpleText", "multiFont", "simpleTspan", "textPath", "emblem"}
 	for _, name := range names {
@@ -298,7 +297,7 @@ func TestEmbedTextDefs(t *testing.T) {
 			if !bytes.Contains(out, []byte("<defs>")) || !bytes.Contains(out, []byte("<use ")) {
 				t.Error("compiled SVG has no defs or use element")
 			}
-			checkCompiledTol(t, name+"-use", src, out, DrawIconF(t, fonts, path), 16*257, 0.005)
+			checkCompiledTol(t, name+"-use", src, out, drawFile(t, path, fonts...), 16*257, 0.005)
 		})
 	}
 
@@ -316,7 +315,7 @@ func TestEmbedTextDefs(t *testing.T) {
 			t.Fatalf("EmbedText: %v", err)
 		}
 		checkCompiledTol(t, "tinyFontEmbedded-use", src, out,
-			drawSVGBytes(t, fonts, []byte(start)), 16*257, 0.005)
+			drawSVGBytes(t, []byte(start), fonts...), 16*257, 0.005)
 	})
 
 	t.Run("textTransform", func(t *testing.T) {
@@ -328,7 +327,7 @@ func TestEmbedTextDefs(t *testing.T) {
 			t.Fatalf("EmbedText: %v", err)
 		}
 		checkCompiledTol(t, "textTransform-use", []byte(src), out,
-			drawSVGBytes(t, fonts, []byte(src)), 16*257, 0.005)
+			drawSVGBytes(t, []byte(src), fonts...), 16*257, 0.005)
 	})
 }
 
@@ -339,7 +338,7 @@ func TestEmbedTextDefsReusesGlyphs(t *testing.T) {
 	const src = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
 		`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
 
-	out, err := EmbedText(GetFonts(t), strings.NewReader(src), "defs")
+	out, err := EmbedText(testFonts(t), strings.NewReader(src), "defs")
 	if err != nil {
 		t.Fatalf("EmbedText: %v", err)
 	}
@@ -366,7 +365,7 @@ func TestEmbedTextDefsErrors(t *testing.T) {
 	if _, err := EmbedText(nil, errReader{}, "defs"); err == nil {
 		t.Error("expected an error for an unreadable stream")
 	}
-	if _, err := EmbedText(GetFonts(t),
+	if _, err := EmbedText(testFonts(t),
 		strings.NewReader(`<svg>&undefined;</svg>`), "defs"); err == nil {
 		t.Error("expected an error for malformed XML")
 	}
@@ -377,7 +376,7 @@ func TestEmbedTextDefsNoText(t *testing.T) {
 	const start = `<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">` +
 		`<rect x="0" y="0" width="10" height="10"/></svg>`
 
-	out, err := EmbedText(GetFonts(t), strings.NewReader(start), "defs")
+	out, err := EmbedText(testFonts(t), strings.NewReader(start), "defs")
 	if err != nil {
 		t.Fatalf("EmbedText: %v", err)
 	}
@@ -391,7 +390,7 @@ func TestEmbedTextPathsErrors(t *testing.T) {
 	if _, err := EmbedText(nil, errReader{}, "path"); err == nil {
 		t.Error("expected an error for an unreadable stream")
 	}
-	if _, err := EmbedText(GetFonts(t),
+	if _, err := EmbedText(testFonts(t),
 		strings.NewReader(`<svg>&undefined;</svg>`), "path"); err == nil {
 		t.Error("expected an error for malformed XML")
 	}
@@ -402,7 +401,7 @@ func TestEmbedTextPathsNoText(t *testing.T) {
 	const start = `<svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">` +
 		`<rect x="0" y="0" width="10" height="10"/></svg>`
 
-	out, err := EmbedText(GetFonts(t), strings.NewReader(start), "path")
+	out, err := EmbedText(testFonts(t), strings.NewReader(start), "path")
 	if err != nil {
 		t.Fatalf("EmbedText: %v", err)
 	}
@@ -432,7 +431,7 @@ func checkCompiledTol(t *testing.T, name string, src, out []byte, want image.Ima
 	if !bytes.Contains(out, []byte("<path")) {
 		t.Error("compiled SVG has no path element")
 	}
-	got := drawSVGBytes(t, nil, out)
+	got := drawSVGBytes(t, out)
 	if got == nil || want == nil {
 		t.Fatal("render failed")
 	}
@@ -457,38 +456,142 @@ func checkCompiledTol(t *testing.T, name string, src, out []byte, want image.Ima
 	if err := os.WriteFile("testdata/"+name+".compiled.svg", out, 0o644); err != nil {
 		t.Error(err)
 	}
-	if err := SaveToPngFile("testdata/"+name+".compiled.svg.png", got); err != nil {
+	if err := savePNG("testdata/"+name+".compiled.svg.png", got); err != nil {
 		t.Error(err)
 	}
 	t.Logf("%s: %d bytes in, %d bytes out", name, len(src), len(out))
-}
-
-// absDiff returns the difference between two 16 bit channel values.
-func absDiff(a, b uint32) uint32 {
-	if a > b {
-		return a - b
-	}
-	return b - a
-}
-
-// drawSVGBytes renders SVG bytes with the given fonts, at the size DrawIconF uses.
-func drawSVGBytes(t *testing.T, fonts []Ttx, data []byte) image.Image {
-	cursor := NewIconCursor()
-	cursor.SetFonts(fonts)
-	icon, err := cursor.ReadIconStream(bytes.NewReader(data), WarnErrorMode)
-	if err != nil {
-		t.Error(err)
-		return nil
-	}
-	w, h := int(icon.ViewBox.W), int(icon.ViewBox.H)
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	scannerGV := rasterx.NewScannerGV(w, h, img, img.Bounds())
-	raster := rasterx.NewDasher(w, h, scannerGV)
-	icon.Draw(raster, 1.0)
-	return img
 }
 
 // errReader fails every read.
 type errReader struct{}
 
 func (errReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
+
+// TestTinyFont compiles an SVG that draws text with a loaded font into a
+// self-contained SVG carrying a <tiny-font> element, then renders the compiled
+// SVG with no font set loaded to prove the embedded glyphs are enough.
+func TestTinyFont(t *testing.T) {
+	const start = `<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="5" y="28" font-size="24" font-name="luxirr">Hello World</text></svg>`
+
+	cursor := NewIconCursor()
+	cursor.SetFonts(testFonts(t))
+	if _, err := cursor.ReadIconStream(strings.NewReader(start), WarnErrorMode); err != nil {
+		t.Fatalf("reading the start SVG: %v", err)
+	}
+
+	tiny := cursor.TinyFontSVG()
+	if tiny == "" {
+		t.Fatal("TinyFontSVG returned nothing after rendering text")
+	}
+	// Every rune of "Hello World" must be present, and nothing else.
+	for _, want := range []string{
+		`code="32"`, `code="72"`, `code="87"`, `code="100"`,
+		`code="101"`, `code="108"`, `code="111"`, `code="114"`,
+	} {
+		if !strings.Contains(tiny, want) {
+			t.Errorf("tiny-font is missing %s", want)
+		}
+	}
+	if strings.Contains(tiny, `code="90"`) { // 'Z' was never drawn
+		t.Error("tiny-font contains a glyph for an unused rune")
+	}
+	for _, want := range []string{`width="`, `height="`, "<contour>", "<pt "} {
+		if !strings.Contains(tiny, want) {
+			t.Errorf("tiny-font is missing %s", want)
+		}
+	}
+
+	compiled := strings.Replace(start, ">", ">\n"+tiny, 1)
+	compiledPath := "testdata/tinyFont.svg"
+	if err := os.WriteFile(compiledPath, []byte(compiled), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Render the compiled SVG with no fonts loaded: only the tiny-font can
+	// supply the glyphs.
+	img := drawFile(t, compiledPath)
+	if img == nil {
+		t.Fatal("compiled SVG did not render")
+	}
+	ink := 0
+	for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
+		for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
+			if _, _, _, a := img.At(x, y).RGBA(); a > 0 {
+				ink++
+			}
+		}
+	}
+	if ink == 0 {
+		t.Fatal("compiled SVG drew no text without a font set")
+	}
+	if err := savePNG("testdata/tinyFont.svg.png", img); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestTinyFontErrors covers the malformed <tiny-font> inputs and the guards
+// that keep glyph, contour and pt elements harmless outside a declaration.
+func TestTinyFontErrors(t *testing.T) {
+	const head = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">`
+	const tail = `</svg>`
+
+	testCases := []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		{
+			name:    "bad units-per-em",
+			body:    `<tiny-font name="x" units-per-em="abc"/>`,
+			wantErr: true,
+		},
+		{
+			name:    "bad glyph code",
+			body:    `<tiny-font name="x" units-per-em="2048"><glyph name="A" code="bad"/></tiny-font>`,
+			wantErr: true,
+		},
+		{
+			name:    "bad point x",
+			body:    `<tiny-font name="x" units-per-em="2048"><glyph name="A" code="65"><contour><pt x="bad" y="0" on="1"/></contour></glyph></tiny-font>`,
+			wantErr: true,
+		},
+		{
+			name:    "bad point y",
+			body:    `<tiny-font name="x" units-per-em="2048"><glyph name="A" code="65"><contour><pt x="0" y="bad" on="1"/></contour></glyph></tiny-font>`,
+			wantErr: true,
+		},
+		{
+			name:    "bad glyph metric",
+			body:    `<tiny-font name="x" units-per-em="2048"><glyph name="A" code="65" width="bad"/></tiny-font>`,
+			wantErr: true,
+		},
+		{
+			name: "point without a contour",
+			body: `<tiny-font name="x" units-per-em="2048">` +
+				`<glyph name="A" code="65"><pt x="1" y="2" on="1"/></glyph></tiny-font>`,
+		},
+		{
+			name: "contour and point outside a glyph",
+			body: `<tiny-font name="x" units-per-em="2048"><contour>` +
+				`<pt x="1" y="2" on="1"/></contour></tiny-font>`,
+		},
+		{
+			name: "glyph contour and point outside a tiny-font",
+			body: `<glyph name="A" code="65"/><contour/><pt x="1" y="2" on="1"/>`,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cursor := NewIconCursor()
+			_, err := cursor.ReadIconStream(strings.NewReader(head+tc.body+tail), StrictErrorMode)
+			if tc.wantErr && err == nil {
+				t.Error("expected an error")
+			}
+			if !tc.wantErr && err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+}

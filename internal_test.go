@@ -1,15 +1,54 @@
 // Copyright 2018 The oksvg Authors. All rights reserved.
 // created: 2018 by S.R.Wiley
+//
+// White-box tests: the package's own helpers, exercised from inside oksvg.
 package oksvg
 
 import (
 	"image/color"
+	"math"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/srwiley/rasterx"
 	"golang.org/x/image/math/fixed"
 )
+
+// TestTextWidthKerning checks that textWidth applies the font's kern pairs,
+// so a <textArea> box is measured the way the pen advances.
+func TestTextWidthKerning(t *testing.T) {
+	file, err := os.Open("testdata/testfonts/luxirr.ttx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	font, err := ParseTTX(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gA, okA := font.GlyphForRune('A')
+	gC, okC := font.GlyphForRune('C')
+	if !okA || !okC {
+		t.Fatalf("luxirr lacks glyphs for A (%v) or C (%v)", okA, okC)
+	}
+	k, ok := font.KernTable[gA.Name+":"+gC.Name]
+	if !ok {
+		t.Fatalf("luxirr has no %s:%s kern pair", gA.Name, gC.Name)
+	}
+
+	c := NewIconCursor()
+	c.SetFonts([]Ttx{font})
+	scale := 16.0 * fontScale
+	plain := c.textWidth("AC", scale, 0, false, 0)
+	kerned := c.textWidth("AC", scale, 0, true, 0)
+	if want := plain + float64(k)/64*scale; math.Abs(kerned-want) > 1e-9 {
+		t.Errorf("textWidth(AC, kerning) = %.6f, want %.6f", kerned, want)
+	}
+	if kerned >= plain {
+		t.Errorf("kern pair %d did not narrow the measured text", k)
+	}
+}
 
 // TestSVGStartTagEnd covers the offset helper behind EmbedTinyFont.
 func TestSVGStartTagEnd(t *testing.T) {
