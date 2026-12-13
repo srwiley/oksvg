@@ -76,11 +76,6 @@ var (
 		"textPath":       textPathF,
 		"textArea":       textAreaF,
 		"tbreak":         tbreakF,
-		"tiny-font":      tinyFontF,
-		"glyph":          tinyGlyphF,
-		"contour":        tinyContourF,
-		"pt":             tinyPtF,
-		"kern":           tinyKernF,
 		"linearGradient": linearGradientF,
 		"radialGradient": radialGradientF,
 	}

@@ -1,3 +1,5 @@
+//go:build !noembed
+
 package oksvg_test
 
 import (
