@@ -209,6 +209,29 @@ func TestClassesIcon(t *testing.T) {
 	}
 
 }
+func TestCompactArcFlags(t *testing.T) {
+	const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><path fill="none" stroke="black" d="%s"/></svg>`
+	for _, tc := range []struct {
+		name, compact, spaced string
+	}{
+		{"adjacent flags", "M12 44A28 18 0 01 68 44", "M12 44A28 18 0 0 1 68 44"},
+		{"adjacent endpoint", "M12 44A28 18 0 1 068 44", "M12 44A28 18 0 1 0 68 44"},
+		{"repeated relative arcs", "M12 44a14 18 0 0128-8 14 18 0 1030 8", "M12 44a14 18 0 0 1 28 -8 14 18 0 1 0 30 8"},
+		{"fractional endpoint", "M12 44a28 18 0 01.5-12", "M12 44a28 18 0 0 1 .5 -12"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			compact, err := readSVG(t, fmt.Sprintf(doc, tc.compact), StrictErrorMode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := drawSVG(t, fmt.Sprintf(doc, tc.spaced))
+			if countPixels(want) == 0 || !sameImage(drawIcon(t, compact), want) {
+				t.Fatal("compact and separated arc flags must render the same path")
+			}
+		})
+	}
+}
+
 func TestFillRule(t *testing.T) {
 	// ScannerGV always fills nonzero, so the rule is checked on the parsed style. A scanner
 	// that supports both rules, such as scanFT, reads it from there.
