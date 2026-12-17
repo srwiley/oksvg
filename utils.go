@@ -85,6 +85,77 @@ func parseFloat(s string, bitSize int) (float64, error) {
 	return strconv.ParseFloat(val, bitSize)
 }
 
+// hasLengthUnit reports whether s ends in one of the unit suffixes parseFloat
+// strips.
+func hasLengthUnit(s string) bool {
+	for _, u := range unitSuffixes {
+		if strings.HasSuffix(s, u) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseLineHeight parses a line-height value into a multiple of the font-size
+// or an absolute length in user units. normal and empty leave the line height
+// unset, so the Tiny 1.2 auto line-increment applies. A bare number and a
+// percentage are multiples of the font-size, em is the same multiple, and a
+// length with a unit is absolute. A negative value is invalid.
+func parseLineHeight(v string) (value float64, absolute, set bool, err error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || v == "normal" {
+		return 0, false, false, nil
+	}
+	num, isPercent := cutPercent(v)
+	if isPercent {
+		f, err := parseFloat(num, 64)
+		if err != nil {
+			return 0, false, false, err
+		}
+		if f < 0 {
+			return 0, false, false, errParamMismatch
+		}
+		return f / 100, false, true, nil
+	}
+	if strings.HasSuffix(num, "em") {
+		f, err := parseFloat(strings.TrimSuffix(num, "em"), 64)
+		if err != nil {
+			return 0, false, false, err
+		}
+		if f < 0 {
+			return 0, false, false, errParamMismatch
+		}
+		return f, false, true, nil
+	}
+	absolute = hasLengthUnit(num)
+	f, err := parseFloat(num, 64)
+	if err != nil {
+		return 0, false, false, err
+	}
+	if f < 0 {
+		return 0, false, false, errParamMismatch
+	}
+	return f, absolute, true, nil
+}
+
+// parseLineIncrement parses the SVG Tiny 1.2 line-increment property. auto
+// leaves the increment automatic, and a number is an absolute length in user
+// units. Negative values are unsupported.
+func parseLineIncrement(v string) (value float64, auto bool, err error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" || v == "auto" {
+		return 0, true, nil
+	}
+	f, err := parseFloat(v, 64)
+	if err != nil {
+		return 0, false, err
+	}
+	if f < 0 {
+		return 0, false, errParamMismatch
+	}
+	return f, false, nil
+}
+
 // cutPercent splits an SVG value that may be a percentage, returning its
 // numeric part and whether a "%" suffix was present.
 func cutPercent(v string) (string, bool) {

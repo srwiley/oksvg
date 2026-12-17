@@ -402,6 +402,29 @@ func (ttx *Ttx) GlyphForRune(tk rune) (g Glyph, ok bool) {
 	return
 }
 
+// Ascent returns the font's ascent in font units, the distance from the
+// baseline to the top of the font's tallest glyph. A font whose head table
+// was not parsed, as with an embedded tiny-font, takes the tallest glyph it
+// carries, and falls back to the em size when it has no glyphs.
+func (ttx *Ttx) Ascent() float64 {
+	if ttx.MaxY > 0 {
+		return float64(ttx.MaxY)
+	}
+	maxY := int16(0)
+	for _, g := range ttx.GlyphTable {
+		if g.MaxY > maxY {
+			maxY = g.MaxY
+		}
+	}
+	if maxY > 0 {
+		return float64(maxY)
+	}
+	if ttx.UnitsPerEm > 0 {
+		return float64(ttx.UnitsPerEm)
+	}
+	return 0
+}
+
 // RuneToPaths converts a rune to a path in the font's units, transformed by m.
 // It returns the path, the total advance and the number of runes consumed.
 func (ttx *Ttx) RuneToPaths(r rune, lastG string, m rasterx.Matrix2D, useKerning bool) (gname string, p rasterx.Path, advance fixed.Point26_6) {

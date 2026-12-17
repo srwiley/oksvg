@@ -301,7 +301,7 @@ func TestTextAreaClip(t *testing.T) {
 
 // TestTextAreaLineHeight checks that line-height spaces the wrapped lines:
 // a bare number is a multiple of the font-size and a percentage the same
-// multiple, with normal the 1.2 default.
+// multiple, with normal the same as the default.
 func TestTextAreaLineHeight(t *testing.T) {
 	fonts := loadTestFonts()
 	const box = `<svg viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">` +
@@ -325,6 +325,149 @@ func TestTextAreaLineHeight(t *testing.T) {
 	}
 	if math.Abs(oneFive-pctFive) > 0.5 {
 		t.Errorf("line-height=150%% ink %.1f differs from 1.5 %.1f", pctFive, oneFive)
+	}
+}
+
+// TestTextAreaLineHeightLength checks that a line-height with a unit is an
+// absolute length in user units, not a multiple of the font-size, that em is
+// a multiple, and that line-height works through style and inheritance.
+func TestTextAreaLineHeightLength(t *testing.T) {
+	fonts := loadTestFonts()
+	const box = `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="10" y="20" width="180" height="100" font-size="12" %s>Alpha<tbreak/>Beta</textArea></svg>`
+	maxY := func(attr string) float64 {
+		_, _, _, maxY, ink := renderText(t, fonts, fmt.Sprintf(box, attr))
+		if ink == 0 {
+			t.Errorf("%q drew no ink", attr)
+		}
+		return maxY
+	}
+	abs, two := maxY(`line-height="24px"`), maxY(`line-height="2"`)
+	if math.Abs(abs-two) > 0.5 {
+		t.Errorf("line-height=24px ink %.1f differs from 2 (%.1f)", abs, two)
+	}
+	em, oneFive := maxY(`line-height="1.5em"`), maxY(`line-height="1.5"`)
+	if math.Abs(em-oneFive) > 0.5 {
+		t.Errorf("line-height=1.5em ink %.1f differs from 1.5 (%.1f)", em, oneFive)
+	}
+	style := maxY(`style="line-height:1.5"`)
+	if math.Abs(style-oneFive) > 0.5 {
+		t.Errorf("style line-height ink %.1f differs from attribute %.1f", style, oneFive)
+	}
+	const inherit = `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">` +
+		`<g line-height="1.5"><textArea x="10" y="20" width="180" height="100" font-size="12">` +
+		`Alpha<tbreak/>Beta</textArea></g></svg>`
+	_, _, _, inherited, ink := renderText(t, fonts, inherit)
+	if ink == 0 {
+		t.Error("inherited line-height drew no ink")
+	}
+	if math.Abs(inherited-oneFive) > 0.5 {
+		t.Errorf("inherited line-height ink %.1f differs from attribute %.1f", inherited, oneFive)
+	}
+	const bad = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="5" y="20" width="90" font-size="12" line-height="-1">Hi</textArea></svg>`
+	c := NewIconCursor()
+	c.SetFonts(fonts)
+	if _, err := c.ReadIconStream(strings.NewReader(bad), StrictErrorMode); err == nil {
+		t.Error("expected an error for a negative line-height")
+	}
+}
+
+// TestTextAreaTopLeftOrigin checks that x and y are the top-left corner of
+// the textArea region, as SVG Tiny 1.2 specifies, so the first line's ink
+// starts below y rather than with its baseline on y.
+func TestTextAreaTopLeftOrigin(t *testing.T) {
+	fonts := loadTestFonts()
+	const svg = `<svg viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="10" y="20" width="180" font-size="20">Alpha</textArea></svg>`
+	_, minY, _, _, ink := renderText(t, fonts, svg)
+	if ink == 0 {
+		t.Fatal("textArea drew no ink")
+	}
+	if minY < 20 {
+		t.Errorf("textArea ink starts at y=%.1f, above the region top at 20", minY)
+	}
+}
+
+// TestTextAreaHeightClipsLineBox checks that height clips whole line boxes,
+// as SVG Tiny 1.2 specifies: a line whose line box extends past the bottom of
+// the region is not rendered, even when its baseline is inside the region.
+func TestTextAreaHeightClipsLineBox(t *testing.T) {
+	fonts := loadTestFonts()
+	// line-increment 20 with height 20 fits exactly one line.
+	const oneLine = `<svg viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="10" y="20" width="180" height="20" font-size="12" line-increment="20">` +
+		`Alpha<tbreak/>Beta</textArea></svg>`
+	_, _, _, maxY, ink := renderText(t, fonts, oneLine)
+	if ink == 0 {
+		t.Fatal("first line drew no ink")
+	}
+	if maxY > 20+20+0.5 {
+		t.Errorf("second line rendered past the box bottom: ink bottom %.1f", maxY)
+	}
+	// A height shorter than the first line box renders no line at all, even
+	// though the baseline would fall inside the region.
+	const noLine = `<svg viewBox="0 0 200 100" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="10" y="20" width="180" height="18" font-size="12" line-increment="20">` +
+		`Alpha</textArea></svg>`
+	if _, _, _, _, ink := renderText(t, fonts, noLine); ink != 0 {
+		t.Errorf("line whose line box overflows the region rendered %d ink pixels", ink)
+	}
+}
+
+// TestTextAreaLineIncrement checks the SVG Tiny 1.2 line-increment property:
+// a number is the line box size in user units, auto is 1.1 times the
+// font-size, and the property inherits and works through style.
+func TestTextAreaLineIncrement(t *testing.T) {
+	fonts := loadTestFonts()
+	const box = `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="10" y="20" width="180" height="100" font-size="12" %s>Alpha<tbreak/>Beta</textArea></svg>`
+	maxY := func(attr string) float64 {
+		_, _, _, maxY, ink := renderText(t, fonts, fmt.Sprintf(box, attr))
+		if ink == 0 {
+			t.Errorf("%q drew no ink", attr)
+		}
+		return maxY
+	}
+	auto, explicitAuto := maxY(""), maxY(`line-increment="auto"`)
+	if math.Abs(auto-explicitAuto) > 0.5 {
+		t.Errorf("line-increment=auto ink %.1f differs from default %.1f", explicitAuto, auto)
+	}
+	if want := maxY(`line-height="1.1"`); math.Abs(auto-want) > 0.5 {
+		t.Errorf("auto line-increment ink %.1f differs from 1.1 (%.1f)", auto, want)
+	}
+	if num, lh := maxY(`line-increment="30"`), maxY(`line-height="30px"`); math.Abs(num-lh) > 0.5 {
+		t.Errorf("line-increment=30 ink %.1f differs from 30px (%.1f)", num, lh)
+	}
+	if style, attr := maxY(`style="line-increment:30"`), maxY(`line-increment="30"`); math.Abs(style-attr) > 0.5 {
+		t.Errorf("style line-increment ink %.1f differs from attribute %.1f", style, attr)
+	}
+	const inherit = `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">` +
+		`<g line-increment="30"><textArea x="10" y="20" width="180" height="100" font-size="12">` +
+		`Alpha<tbreak/>Beta</textArea></g></svg>`
+	_, _, _, inherited, ink := renderText(t, fonts, inherit)
+	if ink == 0 {
+		t.Error("inherited line-increment drew no ink")
+	}
+	if attr := maxY(`line-increment="30"`); math.Abs(inherited-attr) > 0.5 {
+		t.Errorf("inherited line-increment ink %.1f differs from attribute %.1f", inherited, attr)
+	}
+	const inheritKeyword = `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">` +
+		`<g line-increment="30"><textArea x="10" y="20" width="180" height="100" font-size="12" ` +
+		`line-increment="inherit">Alpha<tbreak/>Beta</textArea></g></svg>`
+	_, _, _, keyword, ink := renderText(t, fonts, inheritKeyword)
+	if ink == 0 {
+		t.Error("line-increment=inherit drew no ink")
+	}
+	if attr := maxY(`line-increment="30"`); math.Abs(keyword-attr) > 0.5 {
+		t.Errorf("line-increment=inherit ink %.1f differs from attribute %.1f", keyword, attr)
+	}
+	const bad = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<textArea x="5" y="20" width="90" font-size="12" line-increment="-1">Hi</textArea></svg>`
+	c := NewIconCursor()
+	c.SetFonts(fonts)
+	if _, err := c.ReadIconStream(strings.NewReader(bad), StrictErrorMode); err == nil {
+		t.Error("expected an error for a negative line-increment")
 	}
 }
 

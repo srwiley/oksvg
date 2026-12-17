@@ -39,8 +39,6 @@ type (
 		x, y, width, height float64
 		hasWidth, hasHeight bool
 		align               string
-		// lineHeight is a multiple of the font-size; 1.2 is the default.
-		lineHeight float64
 	}
 
 	// textPath holds the geometry and layout attributes of a <textPath> element.
@@ -400,6 +398,24 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 		if k != "fill-opacity" {
 			curStyle.LineOpacity *= op
 		}
+	case "line-height":
+		lh, abs, set, err := parseLineHeight(v)
+		if err != nil {
+			return err
+		}
+		curStyle.lineHeight = lh
+		curStyle.lineHeightAbs = abs
+		curStyle.lineHeightSet = set
+	case "line-increment":
+		if strings.EqualFold(strings.TrimSpace(v), "inherit") {
+			break
+		}
+		li, auto, err := parseLineIncrement(v)
+		if err != nil {
+			return err
+		}
+		curStyle.lineIncrement = li
+		curStyle.lineIncrementAuto = auto
 	case "font-name":
 		curStyle.fontIndex = 0
 		for i, f := range c.fonts {

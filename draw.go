@@ -430,7 +430,7 @@ var (
 		st.inText = true
 		st.attr = attrs
 		vbW, vbH := c.icon.ViewBox.W, c.icon.ViewBox.H
-		ta := &textArea{align: alignStart, lineHeight: 1.2}
+		ta := &textArea{align: alignStart}
 		var err error
 		for _, a := range attrs {
 			switch a.Name.Local {
@@ -450,18 +450,6 @@ var (
 				}
 			case "text-align":
 				ta.align = strings.ToLower(strings.TrimSpace(a.Value))
-			case "line-height":
-				// A bare number is a multiple of the font-size, and a
-				// percentage the same multiple; normal is the 1.2 default.
-				v := strings.ToLower(strings.TrimSpace(a.Value))
-				if v == "" || v == "normal" {
-					break
-				}
-				num, isPercent := cutPercent(v)
-				ta.lineHeight, err = parseFloat(num, 64)
-				if err == nil && isPercent {
-					ta.lineHeight /= 100
-				}
 			}
 			if err != nil {
 				return err
@@ -981,8 +969,35 @@ func (cursor *IconCursor) textAreaLines(raw string, width, scale, letterSpacing 
 	return lines
 }
 
+// textAreaLineIncrement returns the block-progression size of a line in user
+// units. An explicit line-increment takes precedence, then an explicit
+// line-height, and otherwise SVG Tiny 1.2's auto value: 1.1 times the largest
+// font-size in the line.
+func (cursor *IconCursor) textAreaLineIncrement(st *state, fontSize float64) float64 {
+	if !st.style.lineIncrementAuto {
+		return st.style.lineIncrement
+	}
+	if st.style.lineHeightSet {
+		if st.style.lineHeightAbs {
+			return st.style.lineHeight
+		}
+		return st.style.lineHeight * fontSize
+	}
+	return 1.1 * fontSize
+}
+
+// textAreaBaselineOffset returns how far below the top of a line box the
+// baseline sits. SVG Tiny 1.2 places the dominant baseline where it would
+// appear for the first character's font at a font-size equal to the line
+// increment, so the ascent scales with the line increment.
+func (cursor *IconCursor) textAreaBaselineOffset(fontIndex int, lineIncrement float64) float64 {
+	return cursor.fonts[fontIndex].Ascent() * lineIncrement * fontScale / 64
+}
+
 // writeTextArea lays a <textArea> run out in wrapped lines inside its box.
-// Lines past the box height and glyphs past its width are not rendered.
+// As SVG Tiny 1.2 specifies, x and y are the top-left corner of the region,
+// each line box starts at the top of the region and steps down by the line
+// increment, and any line that does not fit inside the region is not rendered.
 func (cursor *IconCursor) writeTextArea(st *state, raw string, scale, letterSpacing float64,
 	kerning bool, fontIndex int) {
 	ta := st.textArea
@@ -990,11 +1005,16 @@ func (cursor *IconCursor) writeTextArea(st *state, raw string, scale, letterSpac
 	if ta.hasWidth {
 		maxX = ta.x + ta.width
 	}
-	lineHeight := ta.lineHeight * scale / fontScale
-	for i, line := range cursor.textAreaLines(raw, ta.width, scale, letterSpacing, kerning, fontIndex) {
-		if ta.hasHeight && float64(i)*lineHeight >= ta.height {
+	fontSize := scale / fontScale
+	lineIncrement := cursor.textAreaLineIncrement(st, fontSize)
+	ascent := cursor.textAreaBaselineOffset(fontIndex, lineIncrement)
+	lineTop := ta.y
+	for _, line := range cursor.textAreaLines(raw, ta.width, scale, letterSpacing, kerning, fontIndex) {
+		if ta.hasHeight && lineTop+lineIncrement > ta.y+ta.height+1e-9 {
 			break
 		}
+		baseline := lineTop + ascent
+		lineTop += lineIncrement
 		if line.text == "" {
 			continue
 		}
@@ -1019,7 +1039,7 @@ func (cursor *IconCursor) writeTextArea(st *state, raw string, scale, letterSpac
 			clip = 0
 		}
 		cursor.drawTextRun(st, line.text, scale, letterSpacing, wordSpacing, kerning, fontIndex,
-			x, ta.y+float64(i)*lineHeight, nil, nil, nil, clip)
+			x, baseline, nil, nil, nil, clip)
 	}
 }
 func (c *IconCursor) textPathGeometry(tp *textPath) rasterx.Path {
