@@ -1,0 +1,144 @@
+// Copyright 2026 The oksvg Authors. All rights reserved.
+//
+// Colour parsing and gradient stop handling.
+package oksvg_test
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"testing"
+
+	. "github.com/srwiley/oksvg"
+)
+
+// TestGradientStopStyle is the regression test for PR #42: stop-color and
+// stop-opacity supplied only through the style attribute must be honoured,
+// with or without the spaces a real author leaves around a declaration.
+func TestGradientStopStyle(t *testing.T) {
+	img := drawFile(t, "testdata/testIcons/gradstopstyle.svg")
+	if img == nil {
+		t.Fatal("icon did not render")
+	}
+	assertColor(t, img, 3, 50, 255, 0, 0, "gradient start")
+	assertColor(t, img, 96, 50, 0, 0, 255, "gradient end")
+
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" style="%s"/>
+      <stop offset="1" style="%s"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="20" height="20" fill="url(#g)"/>
+</svg>`
+	got := drawSVG(t, fmt.Sprintf(svg, " stop-color: #00ff00 ; stop-opacity: 1 ", " stop-color: #00ff00 ; stop-opacity: 1 "))
+	assertColor(t, got, 10, 10, 0, 255, 0, "whitespace style")
+
+	// A declaration with no colon is ignored rather than panicking.
+	if drawSVG(t, fmt.Sprintf(svg, "stop-color", "stop-opacity")) == nil {
+		t.Error("a malformed stop declaration did not render")
+	}
+}
+
+// assertColor checks the colour of one pixel. The tolerance is generous
+// because a gradient is interpolated across the shape it fills.
+func assertColor(t *testing.T, img image.Image, x, y int, wantR, wantG, wantB uint8, what string) {
+	t.Helper()
+	r, g, b := rgbAt(img, x, y)
+	near := func(got, want uint8) bool {
+		d := int(got) - int(want)
+		return d > -70 && d < 70
+	}
+	if !near(r, wantR) || !near(g, wantG) || !near(b, wantB) {
+		t.Errorf("%s at (%d,%d): got rgb(%d,%d,%d), want about rgb(%d,%d,%d)",
+			what, x, y, r, g, b, wantR, wantG, wantB)
+	}
+}
+
+func TestRGBA(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want color.NRGBA
+	}{
+		{"rgb(255,255,255)", color.NRGBA{255, 255, 255, 255}},
+		{"rgba(255,255,255,1.0)", color.NRGBA{255, 255, 255, 255}},
+		{"rgba(255, 0, 0, 0.5)", color.NRGBA{255, 0, 0, 128}},
+		{"rgba(0,0,0,0)", color.NRGBA{0, 0, 0, 0}},
+		{"rgba(0,0,255,50%)", color.NRGBA{0, 0, 255, 128}},
+	} {
+		c, err := ParseSVGColor(tc.in)
+		if err != nil {
+			t.Errorf("%s: %v", tc.in, err)
+			continue
+		}
+		if got := c.(color.NRGBA); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.in, got, tc.want)
+		}
+	}
+
+	if _, err := ParseSVGColor("rgba(255,255,255)"); err == nil {
+		t.Error("rgba with 3 values should error")
+	}
+	if _, err := ParseSVGColor("rgba(255,255,255,1.0,2)"); err == nil {
+		t.Error("rgba with 5 values should error")
+	}
+}
+
+func TestDonutHole(t *testing.T) {
+	// donut.svg is two arcs: an outer circle and an inner circle wound the
+	// opposite way, so the nonzero fill rule must leave a hole in the middle.
+	img := drawFile(t, "testdata/testIcons/donut.svg")
+	if img == nil {
+		return
+	}
+	b := img.Bounds()
+	cx, cy := b.Dx()/2, b.Dy()/2
+	if _, _, _, a := img.At(cx, cy).RGBA(); a != 0 {
+		t.Errorf("center pixel (%d,%d) should be transparent, got %v", cx, cy, img.At(cx, cy))
+	}
+	// A point on the ring, between the inner radius (96) and outer (256).
+	if _, _, _, a := img.At(cx+176, cy).RGBA(); a != 0xFFFF {
+		t.Errorf("ring pixel (%d,%d) should be opaque, got %v", cx+176, cy, img.At(cx+176, cy))
+	}
+}
+
+func TestHSL(t *testing.T) {
+	c, err := ParseSVGColor("hsl(198, 47%, 65%)")
+	if err != nil {
+		t.Error(err)
+		return
+	}
+
+	rgb := c.(color.NRGBA)
+	if rgb.R != 124 || rgb.G != 183 || rgb.B != 208 || rgb.A != 255 {
+		t.Errorf("Invalid conversion: rgba(%d, %d, %d, %d)", rgb.R, rgb.G, rgb.B, rgb.A)
+		return
+	}
+}
+func TestColorEdgeCases(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want color.NRGBA
+	}{
+		{"hsl(-120, 100%, 50%)", color.NRGBA{0, 0, 255, 255}}, // the same hue as 240
+		{"hsl(480, 100%, 50%)", color.NRGBA{0, 255, 0, 255}},  // the same hue as 120
+		{"rgb(-10, 300, 0)", color.NRGBA{0, 255, 0, 255}},
+		{"rgb(150%, 0%, 0% )", color.NRGBA{255, 0, 0, 255}},
+	} {
+		c, err := ParseSVGColor(tc.in)
+		if err != nil {
+			t.Errorf("%s: %v", tc.in, err)
+			continue
+		}
+		if got := c.(color.NRGBA); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.in, got, tc.want)
+		}
+	}
+	// Malformed values are errors, not panics.
+	for _, in := range []string{"rgb(,0,0)", "rgba(0,0,0,)", "hsl(0,,50%)", "hsl(0,100%,)"} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}

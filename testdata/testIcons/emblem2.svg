@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" viewBox="0 0 800 800">
+
+    <defs>
+        <path id="ring" d="M400,720 A320,320 0 1 1 400,80 A320,320 0 1 1 400,720"/>
+    </defs>
+
+    <!-- Backing circle. -->
+    <circle cx="400" cy="400" r="400" fill="#8000ff"/>
+    <!-- Backing circle. -->
+    <circle cx="400" cy="400" r="300" fill="#030500"/>
+    <!-- Sky disc behind the ranges. -->
+    <circle cx="400" cy="400" r="270" fill="#dce8f2"/>
+
+    <!-- Farthest range, purple. -->
+    <polygon fill="#5f2cf8" points="160,470 200,400 270,340 340,395 410,330 480,390 560,345 620,405 640,470"/>
+    <polygon fill="#ffffff" points="250,362 270,340 292,360 282,368 270,358 258,368"/>
+    <polygon fill="#ffffff" points="390,352 410,330 432,350 422,358 410,348 398,358"/>
+    <polygon fill="#ffffff" points="540,367 560,345 582,365 572,373 560,363 548,373"/>
+
+    <!-- Middle range, green. -->
+    <polygon fill="#3aef5e" points="181,520 230,450 300,395 370,455 440,400 510,450 580,405 619,520"/>
+    <polygon fill="#ffffff" points="280,417 300,395 322,415 312,423 300,413 288,423"/>
+    <polygon fill="#ffffff" points="420,422 440,400 462,420 452,428 440,418 428,428"/>
+    <polygon fill="#ffffff" points="560,427 580,405 602,425 592,433 580,423 568,433"/>
+
+    <!-- Nearest range, warm yellow. -->
+    <polygon fill="#ffb74c" points="227,580 280,500 340,440 400,505 460,455 520,510 573,580"/>
+    <polygon fill="#ffffff" points="320,462 340,440 362,460 352,468 340,458 328,468"/>
+    <polygon fill="#ffffff" points="440,477 460,455 482,475 472,483 460,473 448,483"/>
+
+    <!-- Text around the outside, starting at the bottom so the run is centred at the top. -->
+    <text font-size="90" font-name="Pacifico" fill="#f3ff8a">
+        <textPath href="#ring" startOffset="28%" textLength="870" lengthAdjust="spacing">
+        Cascadia Park District Trail </textPath>
+    </text>
+
+    <text font-size="120px" font-name="believe-it" fill="#41137a" x="200" y="280" >
+        We wont come looking for you
+    </text>
+
+    <text font-size="40px" font-name="third-street" fill="black" x="155" y="330" >
+        if you don't come back.
+    </text>
+
+     <text font-size="250px" font-name="AlexBrush-Regular" x="40" y="660" fill="#930020" stroke="#ffab70" 
+     stroke-width="2">
+        But Ok, go ahead.
+    </text>
+
+     <textArea x="10" y="730" width="780" height="52" font-size="50"
+               font-name="AlexBrush-Regular" fill="#eafe0e">
+        Please let us know where to send the blodies we are in no way responsible 
+        or liable in the slighest way
+         for the actions of anyone who enters the properties of
+         casacadia, and we will crush anyone who does not agree.
+    </textArea>
+    
+</svg>

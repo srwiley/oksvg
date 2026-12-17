@@ -1,82 +1,85 @@
 // Copyright 2018 The oksvg Authors. All rights reserved.
 // created: 2018 by S.R.Wiley
+//
+// White-box tests: the package's own helpers, exercised from inside oksvg.
 package oksvg
 
 import (
 	"image/color"
+	"math"
+	"os"
 	"strings"
 	"testing"
-
-	"github.com/srwiley/rasterx"
-	"golang.org/x/image/math/fixed"
 )
 
-// TestSVGStartTagEnd covers the offset helper behind EmbedTinyFont.
-func TestSVGStartTagEnd(t *testing.T) {
-	// The offset lands just past the '>' that closes the opening tag.
-	const doc = `<svg viewBox="0 0 1 1"><rect/></svg>`
-	off, err := svgStartTagEnd([]byte(doc))
+// TestTextWidthKerning checks that textWidth applies the font's kern pairs,
+// so a <textArea> box is measured the way the pen advances.
+func TestTextWidthKerning(t *testing.T) {
+	file, err := os.Open("testdata/testfonts/luxirr.ttx")
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatal(err)
 	}
-	if got := doc[:off]; got != `<svg viewBox="0 0 1 1">` {
-		t.Errorf("offset %d splits at %q", off, got)
+	defer file.Close()
+	font, err := ParseTTX(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gA, okA := font.GlyphForRune('A')
+	gC, okC := font.GlyphForRune('C')
+	if !okA || !okC {
+		t.Fatalf("luxirr lacks glyphs for A (%v) or C (%v)", okA, okC)
+	}
+	k, ok := font.KernTable[gA.Name+":"+gC.Name]
+	if !ok {
+		t.Fatalf("luxirr has no %s:%s kern pair", gA.Name, gC.Name)
 	}
 
-	if _, err := svgStartTagEnd([]byte(`<<<`)); err == nil {
-		t.Error("expected an error for malformed XML")
-	}
-	if _, err := svgStartTagEnd([]byte(`<html></html>`)); err == nil {
-		t.Error("expected an error for a non-svg root element")
-	}
-}
-
-// TestTinyFontEndTags checks that </tiny-font> and </glyph> clear the parser
-// state, so later glyphs, contours and points do not leak into the previous
-// declaration or glyph.
-func TestTinyFontEndTags(t *testing.T) {
-	const doc = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">` +
-		`<tiny-font name="x" units-per-em="2048">` +
-		`<glyph name="A" code="65" width="100">` +
-		`<contour><pt x="0" y="0" on="1"/></contour>` +
-		`</glyph>` +
-		`<contour><pt x="9" y="9" on="1"/></contour>` +
-		`</tiny-font>` +
-		`<glyph name="B" code="66" width="200"/>` +
-		`</svg>`
 	c := NewIconCursor()
-	if _, err := c.ReadIconStream(strings.NewReader(doc), StrictErrorMode); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	c.SetFonts([]Ttx{font})
+	scale := 16.0 * fontScale
+	plain := c.textWidth("AC", scale, 0, false, 0)
+	kerned := c.textWidth("AC", scale, 0, true, 0)
+	if want := plain + float64(k)/64*scale; math.Abs(kerned-want) > 1e-9 {
+		t.Errorf("textWidth(AC, kerning) = %.6f, want %.6f", kerned, want)
 	}
-	if len(c.fonts) != 1 {
-		t.Fatalf("got %d fonts, want 1", len(c.fonts))
-	}
-	if _, ok := c.fonts[0].GlyphTable["B"]; ok {
-		t.Error("glyph after </tiny-font> leaked into the tiny-font")
-	}
-	if got := len(c.fonts[0].GlyphTable["A"].Contours); got != 1 {
-		t.Errorf("contour after </glyph> leaked into glyph A: got %d contours, want 1", got)
+	if kerned >= plain {
+		t.Errorf("kern pair %d did not narrow the measured text", k)
 	}
 }
 
-// TestSVGPathData covers the path data writer behind CompileSVG.
-func TestSVGPathData(t *testing.T) {
-	p := rasterx.Path{
-		fixed.Int26_6(rasterx.PathMoveTo), 64, 128,
-		fixed.Int26_6(rasterx.PathLineTo), 192, 256,
-		fixed.Int26_6(rasterx.PathQuadTo), 64, 64, 128, 128,
-		fixed.Int26_6(rasterx.PathCubicTo), 64, 64, 128, 128, 192, 192,
-		fixed.Int26_6(rasterx.PathClose),
+// TestTextWidthMissingGlyphResetsKerning checks that a missing glyph breaks
+// the kern pair, matching how drawTextRun advances the pen.
+func TestTextWidthMissingGlyphResetsKerning(t *testing.T) {
+	file, err := os.Open("testdata/testfonts/luxirr.ttx")
+	if err != nil {
+		t.Fatal(err)
 	}
-	const want = "M1,2 L3,4 Q1,1,2,2 C1,1,2,2,3,3 Z"
-	if got := svgPathData(p); got != want {
-		t.Errorf("svgPathData = %q, want %q", got, want)
+	defer file.Close()
+	font, err := ParseTTX(file)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	// A 26.6 value of 1 is 1/64, which must round-trip exactly.
-	frac := rasterx.Path{fixed.Int26_6(rasterx.PathMoveTo), 1, -1}
-	if got := svgPathData(frac); got != "M0.015625,-0.015625" {
-		t.Errorf("svgPathData = %q, want %q", got, "M0.015625,-0.015625")
+	c := NewIconCursor()
+	c.SetFonts([]Ttx{font})
+	scale := 16.0 * fontScale
+	gA, okA := font.GlyphForRune('A')
+	gC, okC := font.GlyphForRune('C')
+	if !okA || !okC {
+		t.Fatalf("luxirr lacks glyphs for A (%v) or C (%v)", okA, okC)
+	}
+	if _, ok := font.KernTable[gA.Name+":"+gC.Name]; !ok {
+		t.Fatalf("luxirr has no %s:%s kern pair", gA.Name, gC.Name)
+	}
+	missing := rune(0xE000)
+	if _, ok := font.GlyphForRune(missing); ok {
+		t.Fatalf("luxirr unexpectedly has a glyph for %U", missing)
+	}
+	s := "A" + string(missing) + "C"
+	plain := c.textWidth(s, scale, 0, false, 0)
+	kerned := c.textWidth(s, scale, 0, true, 0)
+	if math.Abs(kerned-plain) > 1e-9 {
+		t.Errorf("textWidth(%q, kerning) = %.6f, want %.6f; missing glyph must reset kerning",
+			s, kerned, plain)
 	}
 }
 

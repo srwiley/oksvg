@@ -91,6 +91,10 @@ func (c *PathCursor) ReadFloat(numStr string) error {
 // GetPoints reads a set of floating point values from the SVG format number string,
 // and add them to the cursor's points slice.
 func (c *PathCursor) GetPoints(dataPoints string) error {
+	return c.getPoints(dataPoints, false)
+}
+
+func (c *PathCursor) getPoints(dataPoints string, arc bool) error {
 	if strings.ContainsRune(dataPoints, '%') {
 		return errors.New("percentage not allowed in a number list")
 	}
@@ -98,6 +102,14 @@ func (c *PathCursor) GetPoints(dataPoints string) error {
 	c.points = c.points[0:0]
 	lr := ' '
 	for i, r := range dataPoints {
+		if arc && lastIndex == -1 && (r == '0' || r == '1') {
+			switch len(c.points) % 7 {
+			case 3, 4:
+				c.points = append(c.points, float64(r-'0'))
+				lr = r
+				continue
+			}
+		}
 		if !unicode.IsNumber(r) && r != '.' && !((r == '-' || r == '+') && (lr == 'e' || lr == 'E')) && r != 'e' && r != 'E' {
 			if lastIndex != -1 {
 				if err := c.ReadFloat(dataPoints[lastIndex:i]); err != nil {
@@ -221,12 +233,12 @@ func (c *PathCursor) reflectControlCube() {
 // addSeg decodes an SVG seqment string into equivalent raster path commands saved
 // in the cursor's Path
 func (c *PathCursor) addSeg(segString string) error {
+	k := segString[0]
 	// Parse the string describing the numeric points in SVG format
-	if err := c.GetPoints(segString[1:]); err != nil {
+	if err := c.getPoints(segString[1:], k == 'a' || k == 'A'); err != nil {
 		return err
 	}
 	l := len(c.points)
-	k := segString[0]
 	rel := false
 	switch k {
 	case 'z':

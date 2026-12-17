@@ -1,5 +1,7 @@
 // Copyright 2018 The oksvg Authors. All rights reserved.
 // created: 2018 by S.R.Wiley
+//
+// Benchmarks over the icon sets under testdata.
 package oksvg_test
 
 import (
@@ -7,7 +9,7 @@ import (
 	"testing"
 
 	. "github.com/srwiley/oksvg"
-	. "github.com/srwiley/rasterx"
+	"github.com/srwiley/rasterx"
 )
 
 func ReadIconSet(folder string, paths []string) (icons []*SvgIcon) {
@@ -28,8 +30,8 @@ func BenchmarkLandscapeIcons(b *testing.B) {
 		beachIcons = ReadIconSet("testdata/landscapeIcons/", beachIconNames)
 		w, h       = int(beachIcons[0].ViewBox.W), int(beachIcons[0].ViewBox.H)
 		img        = image.NewRGBA(image.Rect(0, 0, w, h))
-		scannerGV  = NewScannerGV(w, h, img, img.Bounds())
-		raster     = NewDasher(w, h, scannerGV)
+		scannerGV  = rasterx.NewScannerGV(w, h, img, img.Bounds())
+		raster     = rasterx.NewDasher(w, h, scannerGV)
 	)
 
 	for b.Loop() {
@@ -60,8 +62,8 @@ func BenchmarkSportsIcons(b *testing.B) {
 		sportsIcons = ReadIconSet("testdata/sportsIcons/", sportsIconNames)
 		w2, h2      = int(sportsIcons[0].ViewBox.W), int(sportsIcons[0].ViewBox.H)
 		img2        = image.NewRGBA(image.Rect(0, 0, w2, h2))
-		scannerGV2  = NewScannerGV(w2, h2, img2, image.Rect(0, 0, w2, h2))
-		raster2     = NewDasher(w2, h2, scannerGV2)
+		scannerGV2  = rasterx.NewScannerGV(w2, h2, img2, image.Rect(0, 0, w2, h2))
+		raster2     = rasterx.NewDasher(w2, h2, scannerGV2)
 	)
 
 	for b.Loop() {

@@ -55,6 +55,14 @@ type (
 		Attrs   []xml.Attr
 	}
 
+	// glyphPlacement is one glyph drawn by text layout: the font and glyph it
+	// came from and the matrix that places its outline.
+	glyphPlacement struct {
+		fontIndex int
+		name      string
+		m         rasterx.Matrix2D
+	}
+
 	// IconCursor is used while parsing SVG files.
 	IconCursor struct {
 		PathCursor
@@ -79,6 +87,10 @@ type (
 		// processed, so a later <svg> element is a nested viewport rather
 		// than another root.
 		rootSvgSeen bool
+		// recordGlyphs makes text layout record each glyph placement in
+		// glyphs instead of merging the glyph outlines into one path.
+		recordGlyphs bool
+		glyphs       []glyphPlacement
 	}
 )
 
