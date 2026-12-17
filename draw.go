@@ -824,14 +824,21 @@ func (cursor *IconCursor) writeText(st *state) (err error) {
 		if !preserve {
 			// Collapse runs of white space, as xml:space="default" requires.
 			text = strings.Join(strings.Fields(raw), " ")
-			// A span keeps one boundary space so it stays separated from its
-			// siblings; the text run itself is trimmed at its start. A trailing
-			// space only advances the pen, which is discarded at the run's end.
-			if st.name == "tspan" && raw[0] <= ' ' {
-				text = " " + text
-			}
-			if raw[len(raw)-1] <= ' ' {
-				text += " "
+			if text == "" {
+				// A run of only white space collapses to a single space,
+				// keeping sibling spans separated without doubling it.
+				text = " "
+			} else {
+				// A span keeps one boundary space so it stays separated from
+				// its siblings; the text run itself is trimmed at its start.
+				// A trailing space only advances the pen, which is discarded
+				// at the run's end.
+				if st.name == "tspan" && raw[0] <= ' ' {
+					text = " " + text
+				}
+				if raw[len(raw)-1] <= ' ' {
+					text += " "
+				}
 			}
 		}
 		// A run with nothing to draw skips the glyph loop entirely; a
@@ -936,6 +943,8 @@ func (cursor *IconCursor) textWidth(s string, scale, letterSpacing float64, kern
 			}
 			sum += float64(g.Width) / 64 * scale
 			lastG = g.Name
+		} else {
+			lastG = ""
 		}
 		n++
 	}

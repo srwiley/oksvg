@@ -62,6 +62,12 @@ func tinyFontF(c *IconCursor, attrs []xml.Attr) error {
 	return nil
 }
 
+// tinyFontEnd closes the <tiny-font> being parsed, so elements after it are
+// not added to the declaration.
+func tinyFontEnd(c *IconCursor) {
+	c.tinyFont = nil
+}
+
 // tinyGlyphF adds one glyph to the enclosing <tiny-font>.
 func tinyGlyphF(c *IconCursor, attrs []xml.Attr) error {
 	b := c.tinyFont
@@ -86,6 +92,14 @@ func tinyGlyphF(c *IconCursor, attrs []xml.Attr) error {
 	f.CodeTable[g.Code] = g.Name
 	b.glyphName = g.Name
 	return nil
+}
+
+// tinyGlyphEnd closes the <glyph> being parsed, so later contours and points
+// do not leak into it.
+func tinyGlyphEnd(c *IconCursor) {
+	if c.tinyFont != nil {
+		c.tinyFont.glyphName = ""
+	}
 }
 
 // tinyContourF opens a new contour on the glyph being collected.
@@ -181,6 +195,13 @@ func (c *IconCursor) noteRune(fontIndex int, r rune) {
 	used[r] = true
 }
 
+// xmlAttr escapes s for use as an XML attribute value.
+func xmlAttr(s string) string {
+	var b strings.Builder
+	xml.EscapeText(&b, []byte(s))
+	return b.String()
+}
+
 // TinyFontSVG returns a <tiny-font> declaration for every font the parsed SVG
 // rendered text with, holding the glyphs for exactly the runes used. Insert it
 // at the start of the SVG, before any <text>, to make the document
@@ -193,7 +214,7 @@ func (c *IconCursor) TinyFontSVG() string {
 			continue
 		}
 		f := &c.fonts[i]
-		fmt.Fprintf(&b, "<tiny-font name=%q units-per-em=\"%d\">\n", f.Name, f.UnitsPerEm)
+		fmt.Fprintf(&b, "<tiny-font name=\"%s\" units-per-em=\"%d\">\n", xmlAttr(f.Name), f.UnitsPerEm)
 		codes := make([]int, 0, len(used))
 		for r := range used {
 			codes = append(codes, int(r))
@@ -204,10 +225,10 @@ func (c *IconCursor) TinyFontSVG() string {
 			if !ok {
 				continue
 			}
-			fmt.Fprintf(&b, "  <glyph name=%q code=\"%d\" width=\"%d\" height=\"%d\"\n"+
+			fmt.Fprintf(&b, "  <glyph name=\"%s\" code=\"%d\" width=\"%d\" height=\"%d\"\n"+
 				"         lsb=\"%d\" tsb=\"%d\" xmin=\"%d\" ymin=\"%d\"\n"+
 				"         xmax=\"%d\" ymax=\"%d\">\n",
-				g.Name, g.Code, g.Width, g.Height, g.Lsb, g.Tsb, g.MinX, g.MinY, g.MaxX, g.MaxY)
+				xmlAttr(g.Name), g.Code, g.Width, g.Height, g.Lsb, g.Tsb, g.MinX, g.MinY, g.MaxX, g.MaxY)
 			for _, ct := range g.Contours {
 				b.WriteString("    <contour>\n")
 				for _, p := range ct {
@@ -234,7 +255,7 @@ func (c *IconCursor) TinyFontSVG() string {
 		for _, g1 := range names {
 			for _, g2 := range names {
 				if k, ok := f.KernTable[g1+":"+g2]; ok {
-					fmt.Fprintf(&b, "  <kern from=%q to=%q value=\"%d\"/>\n", g1, g2, k)
+					fmt.Fprintf(&b, "  <kern from=\"%s\" to=\"%s\" value=\"%d\"/>\n", xmlAttr(g1), xmlAttr(g2), k)
 				}
 			}
 		}

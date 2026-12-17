@@ -4,7 +4,9 @@
 package oksvg
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"image/color"
 	"math"
 	"strconv"
@@ -256,6 +258,119 @@ func parseRootLength(s string) (float64, error) {
 		return 0, err
 	}
 	return 0, nil
+}
+
+// decodeSVGUTF8 returns data as UTF-8 when its byte order mark or XML
+// declaration names another encoding, rewriting the declaration to UTF-8 so
+// the result is self-consistent. Data already in UTF-8 is returned unchanged.
+// The byte offsets encoding/xml reports are offsets into the decoded stream,
+// so callers that slice the original bytes must normalize them first.
+func decodeSVGUTF8(data []byte) ([]byte, error) {
+	var enc string
+	body := data
+	switch {
+	case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
+		return data, nil
+	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
+		enc, body = "utf-16le", data[2:]
+	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
+		enc, body = "utf-16be", data[2:]
+	default:
+		enc = xmlDeclEncoding(data)
+		if enc == "" || strings.EqualFold(enc, "utf-8") || strings.EqualFold(enc, "us-ascii") {
+			return data, nil
+		}
+	}
+	e, _ := Lookup(enc)
+	if e == nil {
+		return nil, fmt.Errorf("%w: unsupported charset: %q", errParamMismatch, enc)
+	}
+	out, err := e.NewDecoder().Bytes(body)
+	if err != nil {
+		return nil, fmt.Errorf("%w: decode charset %q: %v", errParamMismatch, enc, err)
+	}
+	return rewriteXMLEncoding(out), nil
+}
+
+// xmlDeclEncoding returns the encoding named by the XML declaration at the
+// start of data, or "" when there is none.
+func xmlDeclEncoding(data []byte) string {
+	enc, _, _ := xmlDeclEncodingSpan(data)
+	return enc
+}
+
+// xmlDeclEncodingSpan returns the encoding named by the XML declaration at the
+// start of data and the byte span of its value, or zeroes when there is none.
+func xmlDeclEncodingSpan(data []byte) (enc string, start, end int) {
+	if !bytes.HasPrefix(data, []byte("<?xml")) {
+		return "", 0, 0
+	}
+	if len(data) == 5 || (data[5] != '?' && !isXMLSpace(data[5])) {
+		return "", 0, 0
+	}
+	declEnd := bytes.Index(data, []byte("?>"))
+	if declEnd < 0 {
+		return "", 0, 0
+	}
+	for i := 5; i < declEnd; {
+		for i < declEnd && isXMLSpace(data[i]) {
+			i++
+		}
+		if i >= declEnd || data[i] == '?' {
+			break
+		}
+		nameStart := i
+		for i < declEnd && !isXMLSpace(data[i]) && data[i] != '=' {
+			i++
+		}
+		name := string(data[nameStart:i])
+		for i < declEnd && isXMLSpace(data[i]) {
+			i++
+		}
+		if i >= declEnd || data[i] != '=' {
+			break
+		}
+		i++
+		for i < declEnd && isXMLSpace(data[i]) {
+			i++
+		}
+		if i >= declEnd || (data[i] != '"' && data[i] != '\'') {
+			break
+		}
+		quote := data[i]
+		i++
+		valStart := i
+		for i < declEnd && data[i] != quote {
+			i++
+		}
+		if i >= declEnd {
+			break
+		}
+		valEnd := i
+		i++
+		if strings.EqualFold(name, "encoding") {
+			return string(data[valStart:valEnd]), valStart, valEnd
+		}
+	}
+	return "", 0, 0
+}
+
+// rewriteXMLEncoding replaces the encoding named in the XML declaration with
+// UTF-8, leaving the rest of the document unchanged.
+func rewriteXMLEncoding(data []byte) []byte {
+	_, start, end := xmlDeclEncodingSpan(data)
+	if start == 0 && end == 0 {
+		return data
+	}
+	out := make([]byte, 0, len(data)+len("UTF-8")-(end-start))
+	out = append(out, data[:start]...)
+	out = append(out, "UTF-8"...)
+	out = append(out, data[end:]...)
+	return out
+}
+
+func isXMLSpace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\r' || b == '\n'
 }
 
 // splitOnCommaOrSpace returns a list of strings after splitting the input on comma and space delimiters

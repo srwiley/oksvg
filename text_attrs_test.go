@@ -284,6 +284,34 @@ func TestTextWidthKerning(t *testing.T) {
 	}
 }
 
+// TestTextWidthMissingGlyphResetsKerning checks that a missing glyph breaks
+// the kern pair, matching how drawTextRun advances the pen.
+func TestTextWidthMissingGlyphResetsKerning(t *testing.T) {
+	font := loadFont("luxirr")
+	c := NewIconCursor()
+	c.SetFonts([]Ttx{font})
+	scale := 16.0 * fontScale
+	gA, okA := font.GlyphForRune('A')
+	gC, okC := font.GlyphForRune('C')
+	if !okA || !okC {
+		t.Fatalf("luxirr lacks glyphs for A (%v) or C (%v)", okA, okC)
+	}
+	if _, ok := font.KernTable[gA.Name+":"+gC.Name]; !ok {
+		t.Fatalf("luxirr has no %s:%s kern pair", gA.Name, gC.Name)
+	}
+	missing := rune(0xE000)
+	if _, ok := font.GlyphForRune(missing); ok {
+		t.Fatalf("luxirr unexpectedly has a glyph for %U", missing)
+	}
+	s := "A" + string(missing) + "C"
+	plain := c.textWidth(s, scale, 0, false, 0)
+	kerned := c.textWidth(s, scale, 0, true, 0)
+	if math.Abs(kerned-plain) > 1e-9 {
+		t.Errorf("textWidth(%q, kerning) = %.6f, want %.6f; missing glyph must reset kerning",
+			s, kerned, plain)
+	}
+}
+
 // TestTextAreaClip checks that a word too long for the box is cut at the
 // right edge rather than overhanging it.
 func TestTextAreaClip(t *testing.T) {
@@ -484,6 +512,30 @@ func TestTextSpacePreserve(t *testing.T) {
 	}
 	if preMax-defMax < 1 {
 		t.Errorf("xml:space=preserve ink right edge %.1f does not exceed the default %.1f", preMax, defMax)
+	}
+}
+
+// TestTextWhitespaceOnlyTspan checks that a <tspan> holding only white space
+// collapses to a single space, matching a literal space between the spans.
+func TestTextWhitespaceOnlyTspan(t *testing.T) {
+	fonts := loadTestFonts()
+	const box = `<svg viewBox="0 0 200 60" xmlns="http://www.w3.org/2000/svg">` +
+		`<text x="10" y="30" font-size="20">%s</text></svg>`
+	_, _, wantMax, _, wantInk := renderText(t, fonts, fmt.Sprintf(box, "A B"))
+	_, _, spaceMax, _, spaceInk := renderText(t, fonts,
+		fmt.Sprintf(box, `<tspan>A</tspan><tspan> </tspan><tspan>B</tspan>`))
+	_, _, siblingMax, _, siblingInk := renderText(t, fonts,
+		fmt.Sprintf(box, `<tspan>A</tspan> <tspan>B</tspan>`))
+	if wantInk == 0 || spaceInk == 0 || siblingInk == 0 {
+		t.Fatal("text drew no ink")
+	}
+	if math.Abs(spaceMax-wantMax) > 0.5 {
+		t.Errorf("whitespace-only tspan ink right edge %.1f differs from A B %.1f",
+			spaceMax, wantMax)
+	}
+	if math.Abs(siblingMax-wantMax) > 0.5 {
+		t.Errorf("space between tspans ink right edge %.1f differs from A B %.1f",
+			siblingMax, wantMax)
 	}
 }
 

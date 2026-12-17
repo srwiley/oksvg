@@ -31,6 +31,34 @@ func TestSVGStartTagEnd(t *testing.T) {
 	}
 }
 
+// TestTinyFontEndTags checks that </tiny-font> and </glyph> clear the parser
+// state, so later glyphs, contours and points do not leak into the previous
+// declaration or glyph.
+func TestTinyFontEndTags(t *testing.T) {
+	const doc = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">` +
+		`<tiny-font name="x" units-per-em="2048">` +
+		`<glyph name="A" code="65" width="100">` +
+		`<contour><pt x="0" y="0" on="1"/></contour>` +
+		`</glyph>` +
+		`<contour><pt x="9" y="9" on="1"/></contour>` +
+		`</tiny-font>` +
+		`<glyph name="B" code="66" width="200"/>` +
+		`</svg>`
+	c := NewIconCursor()
+	if _, err := c.ReadIconStream(strings.NewReader(doc), StrictErrorMode); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(c.fonts) != 1 {
+		t.Fatalf("got %d fonts, want 1", len(c.fonts))
+	}
+	if _, ok := c.fonts[0].GlyphTable["B"]; ok {
+		t.Error("glyph after </tiny-font> leaked into the tiny-font")
+	}
+	if got := len(c.fonts[0].GlyphTable["A"].Contours); got != 1 {
+		t.Errorf("contour after </glyph> leaked into glyph A: got %d contours, want 1", got)
+	}
+}
+
 // TestSVGPathData covers the path data writer behind CompileSVG.
 func TestSVGPathData(t *testing.T) {
 	p := rasterx.Path{

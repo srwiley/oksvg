@@ -553,15 +553,22 @@ func (cursor *IconCursor) readToken(t xml.Token) error {
 				return err
 			}
 		case "text", "tspan", "textPath", "textArea":
-			err = cursor.writeText(&cursor.states[len(cursor.states)-1])
-			if err != nil {
-				return err
+			// Content inside <defs> is not rendered directly.
+			if !state.inDefs {
+				err = cursor.writeText(&cursor.states[len(cursor.states)-1])
+				if err != nil {
+					return err
+				}
 			}
 		case "defs":
 			if len(cursor.currentDef) > 0 {
 				cursor.icon.Defs[cursor.currentDef[0].ID] = cursor.currentDef
 				cursor.currentDef = make([]definition, 0)
 			}
+		case "tiny-font":
+			tinyFontEnd(cursor)
+		case "glyph":
+			tinyGlyphEnd(cursor)
 		}
 		// pop state
 		cursor.popState()

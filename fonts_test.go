@@ -2,6 +2,7 @@ package oksvg_test
 
 import (
 	"bytes"
+	"encoding/xml"
 	"fmt"
 	"image"
 	"io"
@@ -274,6 +275,30 @@ func drawSVGBytes(t *testing.T, fonts []Ttx, data []byte) image.Image {
 	return img
 }
 
+// TestTextInsideDefsNotRendered checks that text inside <defs> is not drawn,
+// as the SVG spec requires, and that CompileSVG compiles it to nothing that
+// renders.
+func TestTextInsideDefsNotRendered(t *testing.T) {
+	fonts := GetFonts(t)
+	const doc = `<svg viewBox="0 0 400 200" xmlns="http://www.w3.org/2000/svg">` +
+		`<defs><g transform="translate(50,100)" fill="red">` +
+		`<text x="5" y="40" font-size="30" font-name="luxirr">Hi</text>` +
+		`</g></defs></svg>`
+	if ink := countPixels(drawSVGBytes(t, fonts, []byte(doc))); ink != 0 {
+		t.Errorf("text inside <defs> drew %d pixels, want 0", ink)
+	}
+	out, err := CompileSVG(fonts, strings.NewReader(doc))
+	if err != nil {
+		t.Fatalf("CompileSVG: %v", err)
+	}
+	if bytes.Contains(out, []byte("<text")) {
+		t.Errorf("compiled SVG still contains a text element: %s", out)
+	}
+	if ink := countPixels(drawSVGBytes(t, nil, out)); ink != 0 {
+		t.Errorf("compiled SVG drew %d pixels, want 0", ink)
+	}
+}
+
 // TestCompileSVGErrors covers a stream that cannot be read and malformed XML.
 func TestCompileSVGErrors(t *testing.T) {
 	if _, err := CompileSVG(nil, errReader{}); err == nil {
@@ -297,6 +322,80 @@ func TestCompileSVGNoText(t *testing.T) {
 	if string(out) != start {
 		t.Errorf("expected the SVG unchanged, got %q", out)
 	}
+}
+
+// TestEmbedNonUTF8 checks that EmbedTinyFont and CompileSVG normalize an SVG
+// whose XML declaration names a non-UTF-8 encoding before slicing the original
+// bytes: encoding/xml reports offsets into the converted UTF-8 stream, which
+// would otherwise split the document in the wrong place.
+func TestEmbedNonUTF8(t *testing.T) {
+	fonts := GetFonts(t)
+	const latin1 = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n" +
+		"<!-- caf\xe9 -->\n" +
+		"<svg viewBox=\"0 0 200 40\" xmlns=\"http://www.w3.org/2000/svg\">" +
+		"<text x=\"5\" y=\"28\" font-size=\"24\" font-name=\"luxirr\">Hi</text></svg>"
+
+	check := func(t *testing.T, out []byte) {
+		t.Helper()
+		if !bytes.Contains(out, []byte(`encoding="UTF-8"`)) {
+			t.Errorf("declaration was not rewritten to UTF-8: %q", out[:min(len(out), 80)])
+		}
+		if bytes.IndexByte(out, 0) >= 0 {
+			t.Error("compiled SVG contains a NUL byte")
+		}
+		if !bytes.HasSuffix(bytes.TrimSpace(out), []byte("</svg>")) {
+			t.Errorf("compiled SVG is truncated or corrupted: %q", out[max(0, len(out)-40):])
+		}
+		img := drawSVGBytes(t, nil, out)
+		if img == nil {
+			t.Fatal("compiled SVG did not render")
+		}
+		ink := 0
+		for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
+			for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
+				if _, _, _, a := img.At(x, y).RGBA(); a > 0 {
+					ink++
+				}
+			}
+		}
+		if ink == 0 {
+			t.Error("compiled SVG drew no ink")
+		}
+	}
+
+	t.Run("EmbedTinyFont", func(t *testing.T) {
+		out, err := EmbedTinyFont(fonts, strings.NewReader(latin1))
+		if err != nil {
+			t.Fatalf("EmbedTinyFont: %v", err)
+		}
+		if !bytes.Contains(out, []byte("<svg viewBox=\"0 0 200 40\" xmlns=\"http://www.w3.org/2000/svg\">\n<tiny-font")) {
+			t.Errorf("tiny-font was not inserted after the svg tag: %q", out)
+		}
+		check(t, out)
+	})
+
+	t.Run("CompileSVG", func(t *testing.T) {
+		out, err := CompileSVG(fonts, strings.NewReader(latin1))
+		if err != nil {
+			t.Fatalf("CompileSVG: %v", err)
+		}
+		check(t, out)
+	})
+
+	t.Run("CompileSVG UTF-16", func(t *testing.T) {
+		const src = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n" +
+			"<svg viewBox=\"0 0 200 40\" xmlns=\"http://www.w3.org/2000/svg\">" +
+			"<text x=\"5\" y=\"28\" font-size=\"24\" font-name=\"luxirr\">Hi</text></svg>"
+		data := []byte{0xFF, 0xFE}
+		for _, r := range src {
+			data = append(data, byte(r), byte(r>>8))
+		}
+		out, err := CompileSVG(fonts, bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("CompileSVG: %v", err)
+		}
+		check(t, out)
+	})
 }
 
 // errReader fails every read.
@@ -367,6 +466,61 @@ func TestTinyFontErrors(t *testing.T) {
 				t.Errorf("unexpected error: %v", err)
 			}
 		})
+	}
+}
+
+// TestTinyFontEscapesXML checks that names with XML metacharacters are
+// escaped in the generated declaration and round-trip through the parser.
+func TestTinyFontEscapesXML(t *testing.T) {
+	const svg = `<svg viewBox="0 0 100 40" xmlns="http://www.w3.org/2000/svg">` +
+		`<tiny-font name="a&amp;&quot;&lt;b" units-per-em="2048">` +
+		`<glyph name="g&amp;&quot;&lt;1" code="65" width="100" height="0" lsb="0" tsb="0" xmin="0" ymin="0" xmax="50" ymax="50">` +
+		`<contour><pt x="0" y="0" on="1"/><pt x="50" y="0" on="1"/><pt x="50" y="50" on="1"/></contour>` +
+		`</glyph>` +
+		`<kern from="g&amp;&quot;&lt;1" to="g&amp;&quot;&lt;1" value="-10"/>` +
+		`</tiny-font>` +
+		`<text x="5" y="28" font-size="20">AA</text></svg>`
+	cursor := NewIconCursor()
+	if _, err := cursor.ReadIconStream(strings.NewReader(svg), WarnErrorMode); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	tiny := cursor.TinyFontSVG()
+	if tiny == "" {
+		t.Fatal("TinyFontSVG returned nothing")
+	}
+	dec := xml.NewDecoder(strings.NewReader(tiny))
+	var gotFont, gotGlyph, gotKern string
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatalf("TinyFontSVG output is not valid XML: %v\n%s", err, tiny)
+		}
+		se, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		for _, a := range se.Attr {
+			switch {
+			case se.Name.Local == "tiny-font" && a.Name.Local == "name":
+				gotFont = a.Value
+			case se.Name.Local == "glyph" && a.Name.Local == "name":
+				gotGlyph = a.Value
+			case se.Name.Local == "kern" && a.Name.Local == "from":
+				gotKern = a.Value
+			}
+		}
+	}
+	if gotFont != `a&"<b` {
+		t.Errorf("tiny-font name = %q, want %q", gotFont, `a&"<b`)
+	}
+	if gotGlyph != `g&"<1` {
+		t.Errorf("glyph name = %q, want %q", gotGlyph, `g&"<1`)
+	}
+	if gotKern != `g&"<1` {
+		t.Errorf("kern from = %q, want %q", gotKern, `g&"<1`)
 	}
 }
 

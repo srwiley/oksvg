@@ -99,9 +99,13 @@ func ReadReplacingCurrentColor(stream io.Reader, currentColor string, errMode ..
 // any <text>, which is where a <tiny-font> must sit to be in scope. An SVG that
 // renders no text is returned unchanged.
 func EmbedTinyFont(fonts []Ttx, stream io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(stream)
+	raw, err := io.ReadAll(stream)
 	if err != nil {
 		return nil, fmt.Errorf("%w: read data: %v", errParamMismatch, err)
+	}
+	data, err := decodeSVGUTF8(raw)
+	if err != nil {
+		return nil, err
 	}
 
 	cursor := NewIconCursor()
@@ -115,7 +119,7 @@ func EmbedTinyFont(fonts []Ttx, stream io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	if tiny == "" {
-		return data, nil
+		return raw, nil
 	}
 	out := make([]byte, 0, len(data)+len(tiny)+1)
 	out = append(out, data[:off]...)
@@ -126,7 +130,8 @@ func EmbedTinyFont(fonts []Ttx, stream io.Reader) ([]byte, error) {
 }
 
 // svgStartTagEnd returns the offset just past the closing '>' of the opening
-// <svg> tag, so content can be inserted directly after it.
+// <svg> tag, so content can be inserted directly after it. data must be UTF-8;
+// EmbedTinyFont normalizes it with decodeSVGUTF8 first.
 func svgStartTagEnd(data []byte) (int64, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.CharsetReader = NewReaderLabel
@@ -156,6 +161,10 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: read data: %v", errParamMismatch, err)
 	}
+	data, err = decodeSVGUTF8(data)
+	if err != nil {
+		return nil, err
+	}
 
 	cursor := NewIconCursor()
 	cursor.SetFonts(fonts)
@@ -163,9 +172,8 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 	decoder.CharsetReader = NewReaderLabel
 
 	out := bytes.NewBuffer(make([]byte, 0, len(data)))
-	var pending bytes.Buffer // glyph paths of text inside <defs>
 	var prev int64
-	textDepth, fontDepth, defsDepth := 0, 0, 0
+	textDepth, fontDepth := 0, 0
 	for {
 		t, err := decoder.Token()
 		if err != nil {
@@ -180,38 +188,28 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 			return nil, fmt.Errorf("%w: load: %v", errParamMismatch, err)
 		}
 		inText, inFont := textDepth > 0, fontDepth > 0
-		// The reader draws text inside <defs>, so its paths have to land
-		// outside the definitions to render the same.
-		textOut := out
-		if defsDepth > 0 {
-			textOut = &pending
-		}
 		switch se := t.(type) {
 		case xml.StartElement:
 			switch se.Name.Local {
 			case "tiny-font":
 				fontDepth++
-			case "defs":
-				defsDepth++
 			case "tbreak":
 				textDepth++
 			case "text", "tspan", "textPath", "textArea":
 				// A span flushes its parent's pending text on its start tag.
-				writeTextPaths(textOut, cursor.icon.SVGPaths, n)
-				writeTextGroup(textOut, se.Attr)
+				writeTextPaths(out, cursor.icon.SVGPaths, n)
+				writeTextGroup(out, se.Attr)
 				textDepth++
 			}
 		case xml.EndElement:
 			switch se.Name.Local {
 			case "tiny-font":
 				fontDepth--
-			case "defs":
-				defsDepth--
 			case "tbreak":
 				textDepth--
 			case "text", "tspan", "textPath", "textArea":
-				writeTextPaths(textOut, cursor.icon.SVGPaths, n)
-				textOut.WriteString("</g>")
+				writeTextPaths(out, cursor.icon.SVGPaths, n)
+				out.WriteString("</g>")
 				textDepth--
 			}
 		}
@@ -221,10 +219,6 @@ func CompileSVG(fonts []Ttx, stream io.Reader) ([]byte, error) {
 		}
 		out.Write(data[prev:off])
 		prev = off
-		if se, ok := t.(xml.EndElement); ok && se.Name.Local == "defs" && defsDepth == 0 {
-			out.Write(pending.Bytes())
-			pending.Reset()
-		}
 	}
 	return out.Bytes(), nil
 }
