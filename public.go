@@ -174,26 +174,13 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 					return nil, false, nil
 				}
 			}
-			cStr = strings.TrimSuffix(cStr, ")")
-			vals := strings.Split(cStr, ",")
-			want := 3
-			if hasAlpha {
-				want = 4
-			}
-			if len(vals) != want {
-				return color.NRGBA{}, true, errParamMismatch
+			vals, alpha, err := colorComponents(cStr, hasAlpha)
+			if err != nil {
+				return color.NRGBA{}, true, err
 			}
 			var cvals [3]uint8
-			var err error
 			for i := range cvals {
 				cvals[i], err = parseColorValue(vals[i])
-				if err != nil {
-					return nil, true, err
-				}
-			}
-			alpha := uint8(0xFF)
-			if hasAlpha {
-				alpha, err = parseColorAlpha(vals[3])
 				if err != nil {
 					return nil, true, err
 				}
@@ -203,17 +190,15 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 
 		readHSL parseColorFunc = func(colorStr string) (color.Color, bool, error) {
 			cStr, hasAlpha := strings.CutPrefix(colorStr, "hsla(")
-			want := 4
 			if !hasAlpha {
 				cStr = strings.TrimPrefix(colorStr, "hsl(")
 				if cStr == colorStr {
 					return nil, false, nil
 				}
-				want = 3
 			}
-			vals := strings.Split(strings.TrimSuffix(cStr, ")"), ",")
-			if len(vals) != want {
-				return color.NRGBA{}, true, errParamMismatch
+			vals, alpha, err := colorComponents(cStr, hasAlpha)
+			if err != nil {
+				return color.NRGBA{}, true, err
 			}
 			H, err := strconv.ParseInt(strings.TrimSpace(vals[0]), 10, 64)
 			if err != nil {
@@ -221,13 +206,13 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 			}
 			H = (H%360 + 360) % 360 // the hue is an angle, so -120 is 240
 
-			S, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(vals[1]), "%"), 64)
+			S, err := parseColorFloat(strings.TrimSuffix(strings.TrimSpace(vals[1]), "%"))
 			if err != nil {
 				return color.NRGBA{}, true, fmt.Errorf("invalid saturation in hsl: '%s' (%s)", vals[1], err)
 			}
 			S = S / 100
 
-			L, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(vals[2]), "%"), 64)
+			L, err := parseColorFloat(strings.TrimSuffix(strings.TrimSpace(vals[2]), "%"))
 			if err != nil {
 				return color.NRGBA{}, true, fmt.Errorf("invalid lightness in hsl: '%s' (%s)", vals[2], err)
 			}
@@ -253,13 +238,6 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 					r = 255
 				}
 				return uint8(r)
-			}
-			alpha := uint8(0xFF)
-			if hasAlpha {
-				alpha, err = parseColorAlpha(vals[3])
-				if err != nil {
-					return nil, true, err
-				}
 			}
 			return color.NRGBA{mround(rp), mround(gp), mround(bp), alpha}, true, nil
 		}

@@ -188,3 +188,36 @@ func TestSolidPaintAlpha(t *testing.T) {
 		}
 	}
 }
+
+func TestMalformedAlpha(t *testing.T) {
+	for _, in := range []string{
+		"hsla(120,100%,25%,NaN)",
+		"hsla(120,100%,25%,+Inf)",
+		"hsla(120,100%,25%,-Inf%)",
+		"hsla(120,100%,25%,.5",
+		"rgba(0,128,0,NaN%)",
+		"rgba(0,128,0,Infinity)",
+	} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}
+
+func TestNonFiniteColorChannels(t *testing.T) {
+	for _, in := range []string{
+		"hsla(120,NaN%,25%,.5)",
+		"hsla(120,100%,Infinity%,.5)",
+		"rgba(NaN%,50%,0%,.5)",
+	} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}
+
+func TestUnclosedRGBA(t *testing.T) {
+	if _, err := ParseSVGColor("rgba(0,128,0,.5"); err == nil {
+		t.Error("missing closing parenthesis")
+	}
+}
