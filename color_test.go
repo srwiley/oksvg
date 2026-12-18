@@ -142,3 +142,82 @@ func TestColorEdgeCases(t *testing.T) {
 		}
 	}
 }
+
+func TestAlphaColors(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want color.NRGBA
+	}{
+		{"transparent", color.NRGBA{}},
+		{"hsla(120,100%,25%,0.5)", color.NRGBA{0, 128, 0, 128}},
+		{"HSLA(-120, 100%, 50%, 25%)", color.NRGBA{0, 0, 255, 64}},
+	} {
+		got, err := ParseSVGColor(tc.in)
+		if err != nil || got != tc.want {
+			t.Errorf("%s: got %v, %v; want %v", tc.in, got, err, tc.want)
+		}
+	}
+	for _, in := range []string{"hsla(0,0%,0%)", "hsla(0,0%,0%,)", "hsla(0,0%,0%,bad)", "hsla(0,0%,0%,1,2)"} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}
+
+func TestSolidPaintAlpha(t *testing.T) {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10">
+		<rect width="10" height="10" fill="transparent"/>
+		<rect x="10" width="10" height="10" fill="hsla(120,100%,50%,0.5)" fill-opacity="0.5"/>
+		<path d="M20 5H30" stroke="rgba(255,0,0,0.5)" stroke-width="4"/>
+	</svg>`
+	icon, err := readSVG(t, svg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := drawIcon(t, icon)
+	for _, tc := range []struct {
+		x    int
+		want color.RGBA
+	}{
+		{5, color.RGBA{}},
+		{15, color.RGBA{0, 64, 0, 64}},
+		{25, color.RGBA{128, 0, 0, 128}},
+	} {
+		if got := img.At(tc.x, 5); got != tc.want {
+			t.Errorf("pixel at (%d,5): got %v, want %v", tc.x, got, tc.want)
+		}
+	}
+}
+
+func TestMalformedAlpha(t *testing.T) {
+	for _, in := range []string{
+		"hsla(120,100%,25%,NaN)",
+		"hsla(120,100%,25%,+Inf)",
+		"hsla(120,100%,25%,-Inf%)",
+		"hsla(120,100%,25%,.5",
+		"rgba(0,128,0,NaN%)",
+		"rgba(0,128,0,Infinity)",
+	} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}
+
+func TestNonFiniteColorChannels(t *testing.T) {
+	for _, in := range []string{
+		"hsla(120,NaN%,25%,.5)",
+		"hsla(120,100%,Infinity%,.5)",
+		"rgba(NaN%,50%,0%,.5)",
+	} {
+		if _, err := ParseSVGColor(in); err == nil {
+			t.Errorf("%s: want an error", in)
+		}
+	}
+}
+
+func TestUnclosedRGBA(t *testing.T) {
+	if _, err := ParseSVGColor("rgba(0,128,0,.5"); err == nil {
+		t.Error("missing closing parenthesis")
+	}
+}

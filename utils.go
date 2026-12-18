@@ -21,13 +21,39 @@ import (
 // of the svg element.
 var unitSuffixes = []string{"cm", "mm", "px", "pt"}
 
+// colorComponents reads the three channels and optional alpha shared by RGB and HSL.
+func colorComponents(s string, hasAlpha bool) ([]string, uint8, error) {
+	body, closed := strings.CutSuffix(strings.TrimSpace(s), ")")
+	if !closed {
+		return nil, 0, errParamMismatch
+	}
+	vals := strings.Split(body, ",")
+	if !hasAlpha && len(vals) == 3 {
+		return vals, 0xFF, nil
+	}
+	if hasAlpha && len(vals) == 4 {
+		alpha, err := parseColorAlpha(vals[3])
+		return vals[:3], alpha, err
+	}
+	return nil, 0, errParamMismatch
+}
+
+// SVG colour components cannot use the NaN and Inf literals accepted by ParseFloat.
+func parseColorFloat(v string) (float64, error) {
+	n, err := strconv.ParseFloat(v, 64)
+	if err == nil && (math.IsNaN(n) || math.IsInf(n, 0)) {
+		return 0, errParamMismatch
+	}
+	return n, err
+}
+
 func parseColorValue(v string) (uint8, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return 0, errParamMismatch
 	}
 	if v[len(v)-1] == '%' {
-		n, err := strconv.ParseFloat(strings.TrimSpace(v[:len(v)-1]), 64)
+		n, err := parseColorFloat(strings.TrimSpace(v[:len(v)-1]))
 		if err != nil {
 			return 0, err
 		}
@@ -40,20 +66,16 @@ func parseColorValue(v string) (uint8, error) {
 // parseColorAlpha parses an SVG alpha value, either a number in the range 0 to 1
 // or a percentage, and returns it as an 8 bit alpha value.
 func parseColorAlpha(v string) (uint8, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
+	num, percent := cutPercent(v)
+	if num == "" {
 		return 0, errParamMismatch
 	}
-	if v[len(v)-1] == '%' {
-		n, err := strconv.ParseFloat(strings.TrimSpace(v[:len(v)-1]), 64)
-		if err != nil {
-			return 0, err
-		}
-		return clampAlpha(n / 100), nil
-	}
-	n, err := strconv.ParseFloat(v, 64)
+	n, err := parseColorFloat(num)
 	if err != nil {
 		return 0, err
+	}
+	if percent {
+		n /= 100
 	}
 	return clampAlpha(n), nil
 }
