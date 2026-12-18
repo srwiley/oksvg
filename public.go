@@ -121,6 +121,9 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 		}
 
 		readNamed parseColorFunc = func(colorStr string) (color.Color, bool, error) {
+			if colorStr == "transparent" {
+				return color.NRGBA{}, true, nil
+			}
 			cn, ok := colornames.Map[colorStr]
 			if ok {
 				r, g, b, a := cn.RGBA()
@@ -199,13 +202,17 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 		}
 
 		readHSL parseColorFunc = func(colorStr string) (color.Color, bool, error) {
-			cStr := strings.TrimPrefix(colorStr, "hsl(")
-			if cStr == colorStr {
-				return nil, false, nil
+			cStr, hasAlpha := strings.CutPrefix(colorStr, "hsla(")
+			want := 4
+			if !hasAlpha {
+				cStr = strings.TrimPrefix(colorStr, "hsl(")
+				if cStr == colorStr {
+					return nil, false, nil
+				}
+				want = 3
 			}
-			cStr = strings.TrimSuffix(cStr, ")")
-			vals := strings.Split(cStr, ",")
-			if len(vals) != 3 {
+			vals := strings.Split(strings.TrimSuffix(cStr, ")"), ",")
+			if len(vals) != want {
 				return color.NRGBA{}, true, errParamMismatch
 			}
 			H, err := strconv.ParseInt(strings.TrimSpace(vals[0]), 10, 64)
@@ -247,7 +254,14 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 				}
 				return uint8(r)
 			}
-			return color.NRGBA{mround(rp), mround(gp), mround(bp), 0xFF}, true, nil
+			alpha := uint8(0xFF)
+			if hasAlpha {
+				alpha, err = parseColorAlpha(vals[3])
+				if err != nil {
+					return nil, true, err
+				}
+			}
+			return color.NRGBA{mround(rp), mround(gp), mround(bp), alpha}, true, nil
 		}
 	)
 

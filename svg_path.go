@@ -49,6 +49,14 @@ func isAnisotropic(m rasterx.Matrix2D) bool {
 	return math.Abs(x2-y2) > eps*scale || math.Abs(dot) > eps*scale
 }
 
+// Keep the paint's unpremultiplied channels and scale its own alpha.
+// rasterx.ApplyOpacity replaces the alpha instead.
+func solidPaint(c color.Color, opacity float64) color.NRGBA {
+	paint := color.NRGBAModel.Convert(c).(color.NRGBA)
+	paint.A = uint8(float64(paint.A) * opacity)
+	return paint
+}
+
 // Draw the compiled SvgPath into the Dasher.
 func (svgp *SvgPath) Draw(r *rasterx.Dasher, opacity float64) {
 	svgp.DrawTransformed(r, opacity, rasterx.Identity)
@@ -69,7 +77,7 @@ func (svgp *SvgPath) DrawTransformed(r *rasterx.Dasher, opacity float64, t raste
 
 		switch fillerColor := svgp.fillerColor.(type) {
 		case color.Color:
-			rf.SetColor(rasterx.ApplyOpacity(fillerColor, svgp.FillOpacity*opacity))
+			rf.SetColor(solidPaint(fillerColor, svgp.FillOpacity*opacity))
 		case rasterx.Gradient:
 			if fillerColor.Units == rasterx.ObjectBoundingBox {
 				fRect := rf.Scanner.GetPathExtent()
@@ -115,7 +123,7 @@ func (svgp *SvgPath) DrawTransformed(r *rasterx.Dasher, opacity float64, t raste
 		}
 		switch linerColor := svgp.linerColor.(type) {
 		case color.Color:
-			r.SetColor(rasterx.ApplyOpacity(linerColor, svgp.LineOpacity*opacity))
+			r.SetColor(solidPaint(linerColor, svgp.LineOpacity*opacity))
 		case rasterx.Gradient:
 			if linerColor.Units == rasterx.ObjectBoundingBox {
 				fRect := r.Scanner.GetPathExtent()
