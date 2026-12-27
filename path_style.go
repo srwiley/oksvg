@@ -23,6 +23,8 @@ type PathStyle struct {
 	mAdder                            rasterx.MatrixAdder // current transform
 	fontIndex                         int                 // index into IconCursor.fonts
 	currentColor                      color.Color         // the color property, used by currentColor
+	fillCurrentColor                  bool                // fill is currentColor, so it follows currentColor
+	lineCurrentColor                  bool                // stroke is currentColor, so it follows currentColor
 	lineHeight                        float64             // multiple of font-size, or user units when lineHeightAbs
 	lineHeightAbs                     bool                // lineHeight is an absolute length, not a multiple
 	lineHeightSet                     bool                // line-height was specified, not the normal default
@@ -39,4 +41,4 @@ type styleAttribute = map[string]string
 var DefaultStyle = PathStyle{1.0, 1.0, 1.0, 0.0, 4.0, nil, true,
 	color.NRGBA{0x00, 0x00, 0x00, 0xff}, nil,
 	nil, nil, rasterx.ButtCap, rasterx.Miter, rasterx.MatrixAdder{M: rasterx.Identity}, 0,
-	color.NRGBA{0x00, 0x00, 0x00, 0xff}, 1.2, false, false, 0, true}
+	color.NRGBA{0x00, 0x00, 0x00, 0xff}, false, false, 1.2, false, false, 0, true}

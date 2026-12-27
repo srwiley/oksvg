@@ -85,6 +85,37 @@ func TestRGBA(t *testing.T) {
 	}
 }
 
+// TestCurrentColorPaint checks that a fill or stroke of currentColor takes the
+// color property, issue #26.
+func TestCurrentColorPaint(t *testing.T) {
+	const rect = `<rect width="20" height="20"/>`
+	const line = `<path stroke-width="20" d="M0 10H20"/>`
+	red, blue, black := color.NRGBA{255, 0, 0, 255}, color.NRGBA{0, 0, 255, 255}, color.NRGBA{0, 0, 0, 255}
+	for _, tc := range []struct {
+		name, body string
+		want       color.NRGBA
+	}{
+		{"black by default", `<g fill="currentColor">` + rect + `</g>`, black},
+		{"any case", `<g color="red" fill="CURRENTCOLOR">` + rect + `</g>`, red},
+		{"style", `<g style="color:red;fill:currentColor">` + rect + `</g>`, red},
+		{"class", `<style>.a{fill:currentColor}</style><g color="red" class="a">` + rect + `</g>`, red},
+		{"color after fill", `<g fill="currentColor" color="red">` + rect + `</g>`, red},
+		// The keyword is inherited rather than the color it named on the parent.
+		{"color of a descendant", `<g fill="currentColor" color="red"><g color="blue">` + rect + `</g></g>`, blue},
+		{"color of a use", `<defs><g id="a" fill="currentColor">` + rect + `</g></defs><use href="#a" color="blue"/>`, blue},
+		{"overridden", `<g fill="currentColor" color="red"><g fill="blue">` + rect + `</g></g>`, blue},
+		{"color of currentColor", `<g color="red"><g color="currentColor" fill="currentColor">` + rect + `</g></g>`, red},
+		{"stroke", `<g fill="none" stroke="currentColor" color="red">` + line + `</g>`, red},
+		{"stroke of a descendant", `<g fill="none" stroke="currentColor" color="red"><g color="blue">` + line + `</g></g>`, blue},
+		{"stroke overridden", `<g fill="none" stroke="currentColor" color="red"><g stroke="blue">` + line + `</g></g>`, blue},
+	} {
+		img := drawSVG(t, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">`+tc.body+`</svg>`)
+		if got := color.NRGBAModel.Convert(img.At(10, 10)); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestDonutHole(t *testing.T) {
 	// donut.svg is two arcs: an outer circle and an inner circle wound the
 	// opposite way, so the nonzero fill rule must leave a hole in the middle.

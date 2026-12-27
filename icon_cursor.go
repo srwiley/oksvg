@@ -173,6 +173,14 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 		}
 	}
 	c.adaptClasses(&(state.style), className)
+	// currentColor is inherited as a keyword, so it takes the color property of
+	// this element, wherever among its attributes that was set.
+	if state.style.fillCurrentColor {
+		state.style.fillerColor = state.style.currentColor
+	}
+	if state.style.lineCurrentColor {
+		state.style.linerColor = state.style.currentColor
+	}
 	c.states = append(c.states, state) // Push style onto stack
 	return nil
 }
@@ -282,9 +290,14 @@ func (c *IconCursor) parseTransform(v string) (rasterx.Matrix2D, error) {
 func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 	switch k {
 	case "fill":
+		if isCurrentColor(v) {
+			curStyle.fillCurrentColor = true // resolved by PushState
+			break
+		}
 		gradient, ok := c.ReadGradURL(v, curStyle.fillerColor)
 		if ok {
 			curStyle.fillerColor = gradient
+			curStyle.fillCurrentColor = false
 			break
 		}
 		col, err := ParseSVGColor(v)
@@ -292,6 +305,7 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 			return err
 		}
 		curStyle.fillerColor = col
+		curStyle.fillCurrentColor = false
 	case "fill-rule":
 		switch v {
 		case "nonzero":
@@ -300,15 +314,21 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 			curStyle.UseNonZeroWinding = false
 		}
 	case "stroke":
+		if isCurrentColor(v) {
+			curStyle.lineCurrentColor = true // resolved by PushState
+			break
+		}
 		gradient, ok := c.ReadGradURL(v, curStyle.linerColor)
 		if ok {
 			curStyle.linerColor = gradient
+			curStyle.lineCurrentColor = false
 			break
 		}
 		col, errc := ParseSVGColor(v)
 		if errc != nil {
 			return errc
 		}
+		curStyle.lineCurrentColor = false
 		if col != nil {
 			curStyle.linerColor = col.(color.NRGBA)
 		} else {
@@ -437,6 +457,9 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 			}
 		}
 	case "color":
+		if isCurrentColor(v) {
+			break // the inherited color
+		}
 		col, err := ParseSVGColor(v)
 		if err != nil {
 			return err
@@ -454,10 +477,15 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 	return nil
 }
 
+// isCurrentColor reports whether a color value is the currentColor keyword.
+func isCurrentColor(v string) bool {
+	return strings.EqualFold(strings.TrimSpace(v), "currentColor")
+}
+
 // parseStopColor parses a stop-color value, resolving currentColor to the
 // inherited color property.
 func (c *IconCursor) parseStopColor(v string) (color.Color, error) {
-	if strings.EqualFold(strings.TrimSpace(v), "currentColor") {
+	if isCurrentColor(v) {
 		return c.states[len(c.states)-1].style.currentColor, nil
 	}
 	return ParseSVGColor(v)
