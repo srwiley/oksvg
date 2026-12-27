@@ -43,14 +43,45 @@ func (c *IconCursor) SetFonts(fonts []Ttx) {
 
 // ReadIconStream reads the Icon from the stream using the cursor
 func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode) (*SvgIcon, error) {
+	if len(errMode) > 0 {
+		cursor.ErrorMode = errMode[0]
+	}
+	data, err := io.ReadAll(stream)
+	if err != nil {
+		return cursor.icon, err
+	}
+	fonts := cursor.fonts[:len(cursor.fonts):len(cursor.fonts)]
+	icon, err := cursor.readIconData(data)
+	if err != nil {
+		return icon, err
+	}
+
+	// A gradient may be defined after the element that references it.
+	// If so, read the document again with the gradients already known.
+	for _, id := range cursor.missedGrads {
+		if _, ok := icon.Grads[id]; !ok {
+			continue
+		}
+		second := NewIconCursor()
+		second.icon.Grads = icon.Grads
+		second.fonts = fonts
+		second.ErrorMode = cursor.ErrorMode
+		second.recordGlyphs = cursor.recordGlyphs
+		icon, err = second.readIconData(data)
+		*cursor = *second
+		break
+	}
+	return icon, err
+}
+
+// readIconData makes a single pass over the SVG data using the cursor.
+func (cursor *IconCursor) readIconData(data []byte) (*SvgIcon, error) {
 	icon := cursor.icon
 	cursor.activeUses = nil
 	cursor.useExpansions = 0
 	cursor.rootSvgSeen = false
-	if len(errMode) > 0 {
-		cursor.ErrorMode = errMode[0]
-	}
-	decoder := xml.NewDecoder(stream)
+	cursor.missedGrads = nil
+	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.CharsetReader = NewReaderLabel
 	for {
 		t, err := decoder.Token()

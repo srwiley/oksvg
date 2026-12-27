@@ -91,6 +91,9 @@ type (
 		// glyphs instead of merging the glyph outlines into one path.
 		recordGlyphs bool
 		glyphs       []glyphPlacement
+		// missedGrads holds the ids of gradients that were referenced
+		// before being defined.
+		missedGrads []string
 	}
 )
 
@@ -106,6 +109,8 @@ func (c *IconCursor) ReadGradURL(v string, defaultColor interface{}) (grad raste
 			g, ok = c.icon.Grads[urlStr[1:]]
 			if ok {
 				grad = localizeGradIfStopClrNil(g, defaultColor)
+			} else {
+				c.missedGrads = append(c.missedGrads, urlStr[1:])
 			}
 		}
 	}
@@ -279,12 +284,25 @@ func (c *IconCursor) parseTransform(v string) (rasterx.Matrix2D, error) {
 	return m1, nil
 }
 
+// unresolvedPaint is used for a fill or stroke that refers to a paint server
+// which is not supported, or is not defined at the point it is referenced.
+var unresolvedPaint = color.NRGBA{0, 0, 0, 255}
+
+// isPaintURL reports whether v is a url() reference to a paint server.
+func isPaintURL(v string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(v)), "url(")
+}
+
 func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 	switch k {
 	case "fill":
 		gradient, ok := c.ReadGradURL(v, curStyle.fillerColor)
 		if ok {
 			curStyle.fillerColor = gradient
+			break
+		}
+		if isPaintURL(v) {
+			curStyle.fillerColor = unresolvedPaint
 			break
 		}
 		col, err := ParseSVGColor(v)
@@ -303,6 +321,10 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 		gradient, ok := c.ReadGradURL(v, curStyle.linerColor)
 		if ok {
 			curStyle.linerColor = gradient
+			break
+		}
+		if isPaintURL(v) {
+			curStyle.linerColor = unresolvedPaint
 			break
 		}
 		col, errc := ParseSVGColor(v)
