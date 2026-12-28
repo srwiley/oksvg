@@ -160,6 +160,8 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	// A saved ViewBox belongs to the element that replaced it, so it must
 	// not be inherited by its children.
 	state.hasSavedViewBox = false
+	// vector-effect is not an inherited property.
+	state.style.nonScalingStroke = false
 	for _, pair := range pairs {
 		kv := strings.Split(pair, ":")
 		if len(kv) >= 2 {
@@ -410,6 +412,8 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 		if k != "fill-opacity" {
 			curStyle.LineOpacity *= op
 		}
+	case "vector-effect":
+		curStyle.nonScalingStroke = v == "non-scaling-stroke"
 	case "line-height":
 		lh, abs, set, err := parseLineHeight(v)
 		if err != nil {

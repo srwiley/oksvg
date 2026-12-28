@@ -28,6 +28,7 @@ type PathStyle struct {
 	lineHeightSet                     bool                // line-height was specified, not the normal default
 	lineIncrement                     float64             // line-increment in user units when not auto
 	lineIncrementAuto                 bool                // line-increment is auto, the Tiny 1.2 initial value
+	nonScalingStroke                  bool                // vector-effect is non-scaling-stroke
 }
 
 // styleAttribute describes draw options, such as {"fill":"black"; "stroke":"white"}.
@@ -39,4 +40,4 @@ type styleAttribute = map[string]string
 var DefaultStyle = PathStyle{1.0, 1.0, 1.0, 0.0, 4.0, nil, true,
 	color.NRGBA{0x00, 0x00, 0x00, 0xff}, nil,
 	nil, nil, rasterx.ButtCap, rasterx.Miter, rasterx.MatrixAdder{M: rasterx.Identity}, 0,
-	color.NRGBA{0x00, 0x00, 0x00, 0xff}, 1.2, false, false, 0, true}
+	color.NRGBA{0x00, 0x00, 0x00, 0xff}, 1.2, false, false, 0, true, false}
