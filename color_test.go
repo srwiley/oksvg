@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"strings"
 	"testing"
 
 	. "github.com/srwiley/oksvg"
@@ -113,6 +114,25 @@ func TestCurrentColorPaint(t *testing.T) {
 			img := drawSVG(t, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">`+tc.body+`</svg>`)
 			if got := color.NRGBAModel.Convert(img.At(10, 10)); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestReadReplacingCurrentColorCaseInsensitive checks that the public
+// replacement API handles every spelling accepted by the SVG parser.
+func TestReadReplacingCurrentColorCaseInsensitive(t *testing.T) {
+	for _, keyword := range []string{"currentColor", "CURRENTCOLOR", "CurrentColor", "cUrReNtCoLoR"} {
+		t.Run(keyword, func(t *testing.T) {
+			doc := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" fill="%s"/></svg>`, keyword)
+			icon, err := ReadReplacingCurrentColor(strings.NewReader(doc), "red")
+			if err != nil {
+				t.Fatalf("ReadReplacingCurrentColor: %v", err)
+			}
+			img := drawIcon(t, icon)
+			want := color.NRGBA{255, 0, 0, 255}
+			if got := color.NRGBAModel.Convert(img.At(10, 10)); got != want {
+				t.Errorf("got %v, want %v", got, want)
 			}
 		})
 	}

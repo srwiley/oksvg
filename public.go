@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -68,7 +69,10 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 	return icon, nil
 }
 
-// ReadReplacingCurrentColor replaces currentColor value with specified value and loads SvgIcon as ReadIconStream do.
+var currentColorRE = regexp.MustCompile(`(?i)currentColor`)
+
+// ReadReplacingCurrentColor replaces currentColor values, case-insensitively,
+// with specified value and loads SvgIcon as ReadIconStream do.
 // currentColor value should be valid hex, rgb or named color value.
 func ReadReplacingCurrentColor(stream io.Reader, currentColor string, errMode ...ErrorMode) (icon *SvgIcon, err error) {
 	var (
@@ -79,8 +83,10 @@ func ReadReplacingCurrentColor(stream io.Reader, currentColor string, errMode ..
 		return nil, fmt.Errorf("%w: read data: %v", errParamMismatch, err)
 	}
 
-	if currentColor != "" && strings.Contains(string(data), "currentColor") {
-		data = []byte(strings.ReplaceAll(string(data), "currentColor", currentColor))
+	if currentColor != "" && currentColorRE.Match(data) {
+		data = []byte(currentColorRE.ReplaceAllStringFunc(string(data), func(string) string {
+			return currentColor
+		}))
 	}
 
 	if icon, err = ReadIconStream(bytes.NewBuffer(data), errMode...); err != nil {
