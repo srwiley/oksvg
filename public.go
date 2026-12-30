@@ -32,7 +32,7 @@ func ReadIconStream(stream io.Reader, errMode ...ErrorMode) (*SvgIcon, error) {
 // NewIconCursor returns an IconCursor with the default style and no icon set.
 func NewIconCursor() *IconCursor {
 	icon := &SvgIcon{Defs: make(map[string][]definition), Grads: make(map[string]*rasterx.Gradient), Transform: rasterx.Identity}
-	return &IconCursor{states: []state{{style: DefaultStyle}}, icon: icon}
+	return &IconCursor{states: []state{{style: DefaultStyle, opacity: 1}}, icon: icon}
 }
 
 // SetFonts adds a set of fonts.
@@ -64,6 +64,7 @@ func (cursor *IconCursor) ReadIconStream(stream io.Reader, errMode ...ErrorMode)
 			return icon, err
 		}
 	}
+	icon.groups = buildGroupTree(cursor.groups)
 	return icon, nil
 }
 

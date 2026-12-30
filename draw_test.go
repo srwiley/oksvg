@@ -575,3 +575,62 @@ func TestSetTargetDrawsInViewBoxOriginBox(t *testing.T) {
 		})
 	}
 }
+
+// TestGroupOpacity checks that opacity applies to a group as a whole, and to
+// an element's fill and stroke together, rather than to each child or paint
+// separately. See issue #68.
+func TestGroupOpacity(t *testing.T) {
+	const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">` +
+		`<rect width="20" height="20" fill="white"/>%s</svg>`
+	for _, tc := range []struct {
+		name string
+		body string
+		at   [2]int
+		want color.RGBA
+	}{
+		{
+			name: "group overlap",
+			body: `<g opacity="0.5">` +
+				`<rect x="2" y="2" width="10" height="10" fill="red"/>` +
+				`<rect x="8" y="8" width="10" height="10" fill="blue"/></g>`,
+			at:   [2]int{10, 10},
+			want: color.RGBA{128, 128, 255, 255},
+		},
+		{
+			name: "group red only",
+			body: `<g opacity="0.5">` +
+				`<rect x="2" y="2" width="10" height="10" fill="red"/>` +
+				`<rect x="8" y="8" width="10" height="10" fill="blue"/></g>`,
+			at:   [2]int{5, 5},
+			want: color.RGBA{255, 128, 128, 255},
+		},
+		{
+			name: "nested groups",
+			body: `<g opacity="0.5"><g opacity="0.5">` +
+				`<rect width="20" height="20" fill="black"/></g></g>`,
+			at:   [2]int{10, 10},
+			want: color.RGBA{192, 192, 192, 255},
+		},
+		{
+			name: "element opacity is not inherited",
+			body: `<g opacity="0.5">` +
+				`<rect width="20" height="20" fill="black" opacity="0.5"/></g>`,
+			at:   [2]int{10, 10},
+			want: color.RGBA{192, 192, 192, 255},
+		},
+		{
+			name: "fill and stroke composite together",
+			body: `<rect width="20" height="20" fill="red" stroke="blue" ` +
+				`stroke-width="10" opacity="0.5"/>`,
+			at:   [2]int{10, 2},
+			want: color.RGBA{128, 128, 255, 255},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			img := drawSVG(t, fmt.Sprintf(doc, tc.body))
+			if got := img.At(tc.at[0], tc.at[1]); got != tc.want {
+				t.Errorf("pixel %v = %v, want %v", tc.at, got, tc.want)
+			}
+		})
+	}
+}

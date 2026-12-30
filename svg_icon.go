@@ -7,6 +7,14 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
+// svgGroup is a range of SvgIcon.SVGPaths drawn together and composited with
+// opacity before being drawn into its parent.
+type svgGroup struct {
+	start, end int
+	opacity    float64
+	children   []*svgGroup
+}
+
 // SvgIcon holds data from parsed SVGs.
 type SvgIcon struct {
 	ViewBox      struct{ X, Y, W, H float64 }
@@ -17,14 +25,13 @@ type SvgIcon struct {
 	SVGPaths     []SvgPath
 	Transform    rasterx.Matrix2D
 	classes      map[string]styleAttribute
+	groups       []*svgGroup
 }
 
 // Draw the compiled SVG icon into the GraphicContext.
 // All elements should be contained by the Bounds rectangle of the SvgIcon.
 func (s *SvgIcon) Draw(r *rasterx.Dasher, opacity float64) {
-	for _, svgp := range s.SVGPaths {
-		svgp.DrawTransformed(r, opacity, s.Transform)
-	}
+	s.draw(r, opacity)
 }
 
 // SetTarget sets the Transform matrix to draw within the bounds of the

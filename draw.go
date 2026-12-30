@@ -357,6 +357,7 @@ var (
 		if err := c.writeText(parent); err != nil {
 			return err
 		}
+		c.markTextRunStart()
 		// Inherit the parent's text attributes, overridden by the span's own.
 		st := &c.states[len(c.states)-1]
 		st.attr = append(slices.Clone(parent.attr), attrs...)
@@ -369,6 +370,7 @@ var (
 		if err := c.writeText(parent); err != nil {
 			return err
 		}
+		c.markTextRunStart()
 		// Inherit the parent's text attributes, overridden by the path's own.
 		st := &c.states[len(c.states)-1]
 		st.attr = append(slices.Clone(parent.attr), attrs...)
@@ -718,6 +720,16 @@ func init() {
 	// textPathShapes resolves the basic shapes a <textPath> href may reference.
 	for _, tag := range []string{"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"} {
 		textPathShapes[tag] = drawFuncs[tag]
+	}
+}
+
+// markTextRunStart excludes text flushed from a parent while entering a
+// nested text element from that element's own opacity group.
+func (cursor *IconCursor) markTextRunStart() {
+	st := &cursor.states[len(cursor.states)-1]
+	st.pathStart = len(cursor.icon.SVGPaths)
+	if st.group != nil {
+		st.group.start = st.pathStart
 	}
 }
 

@@ -31,6 +31,12 @@ type (
 		// function sets it.
 		savedViewBox    struct{ X, Y, W, H float64 }
 		hasSavedViewBox bool
+		// pathStart is the length of SvgIcon.SVGPaths when the element
+		// started, and group is the group built for it when its opacity is
+		// less than one.
+		pathStart int
+		opacity   float64
+		group     *svgGroup
 	}
 
 	// textArea holds the layout box of a <textArea> element. A width or height
@@ -91,6 +97,8 @@ type (
 		// glyphs instead of merging the glyph outlines into one path.
 		recordGlyphs bool
 		glyphs       []glyphPlacement
+		// groups is the flat pre-order list of groups being built.
+		groups []*svgGroup
 	}
 )
 
@@ -160,19 +168,27 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	// A saved ViewBox belongs to the element that replaced it, so it must
 	// not be inherited by its children.
 	state.hasSavedViewBox = false
+	// Opacity applies to the element as a whole and is not inherited.
+	state.opacity = 1
+	state.group = nil
+	state.pathStart = len(c.icon.SVGPaths)
 	for _, pair := range pairs {
 		kv := strings.Split(pair, ":")
 		if len(kv) >= 2 {
 			k := strings.ToLower(kv[0])
 			k = strings.TrimSpace(k)
 			v := strings.TrimSpace(kv[1])
-			err := c.readStyleAttr(&(state.style), k, v)
+			err := c.readStyleAttr(&state, k, v)
 			if err != nil {
 				return err
 			}
 		}
 	}
-	c.adaptClasses(&(state.style), className)
+	c.adaptClasses(&state, className)
+	if state.opacity < 1 {
+		state.group = &svgGroup{start: state.pathStart, opacity: state.opacity}
+		c.groups = append(c.groups, state.group)
+	}
 	c.states = append(c.states, state) // Push style onto stack
 	return nil
 }
@@ -180,8 +196,12 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 // popState pops the top state, restoring the ViewBox a nested <svg> element
 // saved in it, so the parent's viewport is in effect again after </svg>.
 func (c *IconCursor) popState() {
-	if st := c.states[len(c.states)-1]; st.hasSavedViewBox {
+	st := c.states[len(c.states)-1]
+	if st.hasSavedViewBox {
 		c.icon.ViewBox = st.savedViewBox
+	}
+	if st.group != nil {
+		st.group.end = len(c.icon.SVGPaths)
 	}
 	c.states = c.states[:len(c.states)-1]
 }
@@ -279,7 +299,8 @@ func (c *IconCursor) parseTransform(v string) (rasterx.Matrix2D, error) {
 	return m1, nil
 }
 
-func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
+func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
+	curStyle := &st.style
 	switch k {
 	case "fill":
 		gradient, ok := c.ReadGradURL(v, curStyle.fillerColor)
@@ -397,7 +418,13 @@ func (c *IconCursor) readStyleAttr(curStyle *PathStyle, k, v string) error {
 			curStyle.Dash = dList
 			break
 		}
-	case "opacity", "stroke-opacity", "fill-opacity":
+	case "opacity":
+		op, err := resolveOpacity(v)
+		if err != nil {
+			return err
+		}
+		st.opacity = op
+	case "stroke-opacity", "fill-opacity":
 		// A percentage is a fraction of full opacity, so it resolves the same
 		// way on any viewport.
 		op, err := resolveOpacity(v)
@@ -514,12 +541,12 @@ func (c *IconCursor) readStartElement(se xml.StartElement) (err error) {
 	return
 }
 
-func (c *IconCursor) adaptClasses(pathStyle *PathStyle, className string) {
+func (c *IconCursor) adaptClasses(st *state, className string) {
 	if className == "" || len(c.icon.classes) == 0 {
 		return
 	}
 	for k, v := range c.icon.classes[className] {
-		c.readStyleAttr(pathStyle, k, v)
+		c.readStyleAttr(st, k, v)
 	}
 }
 
