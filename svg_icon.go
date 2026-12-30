@@ -24,7 +24,7 @@ type SvgIcon struct {
 	Defs         map[string][]definition
 	SVGPaths     []SvgPath
 	Transform    rasterx.Matrix2D
-	classes      map[string]styleAttribute
+	classes      map[string]map[string]classValue
 	groups       []*svgGroup
 }
 

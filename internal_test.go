@@ -220,3 +220,77 @@ func TestMalformedStopColorBeforeAnotherPropertyIsAnError(t *testing.T) {
 		t.Error("no error for a malformed stop-color followed by stop-opacity")
 	}
 }
+
+// TestClassList checks that every class of a class attribute applies, and that
+// class, style and presentation attributes override each other as in CSS.
+func TestClassList(t *testing.T) {
+	const sheet = `<style>.a,.b{stroke-width:20}.a{fill:red}.b{stroke:blue}.c{fill:lime}.b{fill:yellow}</style>`
+	red, lime, blue, yellow := color.NRGBA{255, 0, 0, 255}, color.NRGBA{0, 255, 0, 255}, color.NRGBA{0, 0, 255, 255}, color.NRGBA{255, 255, 0, 255}
+	for _, tc := range []struct {
+		name, attrs  string
+		fill, stroke interface{}
+		width        float64
+	}{
+		{"one class", `class="a"`, red, nil, 20},
+		{"both classes apply", `class="b c"`, yellow, blue, 20},
+		{"attribute order is ignored", `class="c b"`, yellow, blue, 20},
+		{"extra white space", "class=\" a\n\tc \"", lime, nil, 20},
+		{"unknown class", `class="x a"`, red, nil, 20},
+		{"class over presentation attribute", `class="a x" fill="blue"`, red, nil, 20},
+		{"style over class", `class="a" style="fill:blue"`, blue, nil, 20},
+		{"style over class list", `style="fill:blue" class="a c"`, blue, nil, 20},
+		{"style over presentation attribute", `style="fill:blue" fill="red"`, blue, nil, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			icon, err := ReadIconStream(strings.NewReader(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">`+sheet+
+				`<rect width="40" height="40" `+tc.attrs+`/></svg>`), StrictErrorMode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := icon.SVGPaths[0]
+			if got.fillerColor != tc.fill || got.linerColor != tc.stroke || got.LineWidth != tc.width {
+				t.Errorf("fill %v, stroke %v, width %v, want %v, %v, %v",
+					got.fillerColor, got.linerColor, got.LineWidth, tc.fill, tc.stroke, tc.width)
+			}
+		})
+	}
+}
+
+// TestPaintOpacityReplaces checks that fill-opacity and stroke-opacity replace an
+// earlier or inherited value, as other properties do, and are not multiplied.
+func TestPaintOpacityReplaces(t *testing.T) {
+	for _, tc := range []struct {
+		name, group, attrs string
+		fill, line         float64
+	}{
+		{"own value and class list", ``, `fill-opacity="0.25" stroke-opacity="0.5" class="a b"`, 0.25, 0.5},
+		{"style and class", ``, `class="a" style="fill-opacity:1;stroke-opacity:0.75"`, 1, 0.75},
+		{"nested", `fill-opacity="0.5" stroke-opacity="0.5"`, `fill-opacity="0.5" stroke-opacity="1"`, 0.5, 1},
+		{"inherited", `fill-opacity="0.5" stroke-opacity="0.75"`, ``, 0.5, 0.75},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			icon, err := ReadIconStream(strings.NewReader(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">`+
+				`<style>.a{fill-opacity:0.25;stroke-opacity:0.5}.b{stroke:blue}</style><g `+tc.group+`><rect width="40" height="40" `+
+				tc.attrs+`/></g></svg>`), StrictErrorMode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := icon.SVGPaths[0]
+			if got.FillOpacity != tc.fill || got.LineOpacity != tc.line {
+				t.Errorf("fill-opacity %v, stroke-opacity %v, want %v, %v", got.FillOpacity, got.LineOpacity, tc.fill, tc.line)
+			}
+		})
+	}
+}
+
+// TestMalformedStyleIsAnError checks that a bad value is still reported, from a
+// style attribute as from a presentation attribute.
+func TestMalformedStyleIsAnError(t *testing.T) {
+	for _, attrs := range []string{`fill="rgb(1,2)"`, `style="fill:rgb(1,2)"`} {
+		_, err := ReadIconStream(strings.NewReader(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="40" height="40" `+
+			attrs+`/></svg>`), StrictErrorMode)
+		if err == nil {
+			t.Errorf("no error for %s", attrs)
+		}
+	}
+}
