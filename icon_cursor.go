@@ -168,6 +168,8 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	// A saved ViewBox belongs to the element that replaced it, so it must
 	// not be inherited by its children.
 	state.hasSavedViewBox = false
+	// vector-effect is not an inherited property.
+	state.style.nonScalingStroke = false
 	// Opacity applies to the element as a whole and is not inherited.
 	state.opacity = 1
 	state.group = nil
@@ -185,6 +187,14 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 		}
 	}
 	c.adaptClasses(&state, className)
+	// currentColor is inherited as a keyword, so it takes the color property of
+	// this element, wherever among its attributes that was set.
+	if state.style.fillCurrentColor {
+		state.style.fillerColor = state.style.currentColor
+	}
+	if state.style.lineCurrentColor {
+		state.style.linerColor = state.style.currentColor
+	}
 	if state.opacity < 1 {
 		state.group = &svgGroup{start: state.pathStart, opacity: state.opacity}
 		c.groups = append(c.groups, state.group)
@@ -303,9 +313,14 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 	curStyle := &st.style
 	switch k {
 	case "fill":
+		if isCurrentColor(v) {
+			curStyle.fillCurrentColor = true // resolved by PushState
+			break
+		}
 		gradient, ok := c.ReadGradURL(v, curStyle.fillerColor)
 		if ok {
 			curStyle.fillerColor = gradient
+			curStyle.fillCurrentColor = false
 			break
 		}
 		col, err := ParseSVGColor(v)
@@ -313,6 +328,7 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 			return err
 		}
 		curStyle.fillerColor = col
+		curStyle.fillCurrentColor = false
 	case "fill-rule":
 		switch v {
 		case "nonzero":
@@ -321,15 +337,21 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 			curStyle.UseNonZeroWinding = false
 		}
 	case "stroke":
+		if isCurrentColor(v) {
+			curStyle.lineCurrentColor = true // resolved by PushState
+			break
+		}
 		gradient, ok := c.ReadGradURL(v, curStyle.linerColor)
 		if ok {
 			curStyle.linerColor = gradient
+			curStyle.lineCurrentColor = false
 			break
 		}
 		col, errc := ParseSVGColor(v)
 		if errc != nil {
 			return errc
 		}
+		curStyle.lineCurrentColor = false
 		if col != nil {
 			curStyle.linerColor = col.(color.NRGBA)
 		} else {
@@ -437,6 +459,8 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 		if k != "fill-opacity" {
 			curStyle.LineOpacity *= op
 		}
+	case "vector-effect":
+		curStyle.nonScalingStroke = v == "non-scaling-stroke"
 	case "line-height":
 		lh, abs, set, err := parseLineHeight(v)
 		if err != nil {
@@ -464,6 +488,9 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 			}
 		}
 	case "color":
+		if isCurrentColor(v) {
+			break // the inherited color
+		}
 		col, err := ParseSVGColor(v)
 		if err != nil {
 			return err
@@ -481,10 +508,15 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 	return nil
 }
 
+// isCurrentColor reports whether a color value is the currentColor keyword.
+func isCurrentColor(v string) bool {
+	return strings.EqualFold(strings.TrimSpace(v), "currentColor")
+}
+
 // parseStopColor parses a stop-color value, resolving currentColor to the
 // inherited color property.
 func (c *IconCursor) parseStopColor(v string) (color.Color, error) {
-	if strings.EqualFold(strings.TrimSpace(v), "currentColor") {
+	if isCurrentColor(v) {
 		return c.states[len(c.states)-1].style.currentColor, nil
 	}
 	return ParseSVGColor(v)

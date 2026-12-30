@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -445,6 +446,65 @@ func TestAnisotropicStrokeWidthShear(t *testing.T) {
 	}
 	if shift := x48 - x16; shift != 16 {
 		t.Errorf("left edge shifted %dpx between y=16 and y=48, want 16", shift)
+	}
+}
+
+// TestUniformScaleStroke checks that the stroke width and the dashes scale with
+// the path, whether the scale comes from SetTarget or from a transform.
+func TestUniformScaleStroke(t *testing.T) {
+	const line = `<path %s fill="none" stroke="black" stroke-width="4" stroke-dasharray="%s" stroke-dashoffset="%s" d="M0 10H20"/>`
+	doc := func(size, transform, dash, offset string) string {
+		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ` + size + `">` +
+			fmt.Sprintf(line, transform, dash, offset) + `</svg>`
+	}
+	const fixed = `vector-effect="non-scaling-stroke"`
+	tests := []struct {
+		name, doc  string
+		size       float64
+		wantHeight int
+		wantInk    []int // the inked columns, as start and end pairs
+	}{
+		{"unscaled", doc("20 20", "", "none", "0"), 20, 4, []int{0, 20}},
+		{"target twice the viewBox", doc("20 20", "", "none", "0"), 40, 8, []int{0, 40}},
+		{"target half the viewBox", doc("20 20", "", "none", "0"), 10, 2, []int{0, 10}},
+		{"transform", doc("60 60", `transform="scale(3)"`, "none", "0"), 60, 12, []int{0, 60}},
+		{"transform and target", doc("60 60", `transform="scale(3)"`, "none", "0"), 120, 24, []int{0, 120}},
+		{"dashes", doc("20 20", "", "8 4", "0"), 40, 8, []int{0, 16, 24, 40}},
+		{"non-scaling", doc("20 20", fixed, "none", "0"), 40, 4, []int{0, 40}},
+		{"non-scaling dashes", doc("20 20", fixed+` transform="scale(2 1)"`, "8 4", "0"), 20, 4, []int{0, 8, 12, 20}},
+		{"non-scaling on the parent", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g ` + fixed + `>` +
+			fmt.Sprintf(line, "", "none", "0") + `</g></svg>`, 40, 8, []int{0, 40}},
+		{"dash offset", doc("20 20", "", "8 4", "4"), 40, 8, []int{0, 8, 16, 32}},
+		{"opacity group", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><g opacity="0.75">` +
+			fmt.Sprintf(line, "", "none", "0") + `</g></svg>`, 40, 8, []int{0, 40}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			icon := readTarget(t, tt.doc, [4]float64{0, 0, tt.size, tt.size})
+			n := int(tt.size)
+			img := image.NewRGBA(image.Rect(0, 0, n, n))
+			icon.Draw(rasterx.NewDasher(n, n, rasterx.NewScannerGV(n, n, img, img.Bounds())), 1.0)
+
+			inked := func(x, y int) bool { return img.RGBAAt(x, y).A > 0x80 }
+			height := 0
+			for y := 0; y < n; y++ {
+				if inked(1, y) {
+					height++
+				}
+			}
+			if height != tt.wantHeight {
+				t.Errorf("stroke is %d pixels high, want %d", height, tt.wantHeight)
+			}
+			var got []int
+			for x := 0; x <= n; x++ {
+				if (x > 0 && inked(x-1, n/2)) != (x < n && inked(x, n/2)) {
+					got = append(got, x)
+				}
+			}
+			if !slices.Equal(got, tt.wantInk) {
+				t.Errorf("inked columns = %v, want %v", got, tt.wantInk)
+			}
+		})
 	}
 }
 

@@ -106,10 +106,25 @@ func (svgp *SvgPath) DrawTransformed(r *rasterx.Dasher, opacity float64, t raste
 		if svgp.LeadLineCap != nil {
 			leadLineCap = svgp.LeadLineCap
 		}
-		r.SetStroke(fixed.Int26_6(svgp.LineWidth*64),
+		// A non-scaling stroke keeps its lengths in device units.
+		scaled := !svgp.nonScalingStroke
+		anisotropic := scaled && isAnisotropic(total)
+		lineWidth, dash, dashOffset := svgp.LineWidth, svgp.Dash, svgp.DashOffset
+		if scaled && !anisotropic {
+			// The path is stroked in device space, so the lengths that shape
+			// the stroke have to be in device units too.
+			scale := math.Hypot(total.A, total.B)
+			lineWidth *= scale
+			dashOffset *= scale
+			dash = make([]float64, len(svgp.Dash))
+			for i, d := range svgp.Dash {
+				dash[i] = d * scale
+			}
+		}
+		r.SetStroke(fixed.Int26_6(lineWidth*64),
 			fixed.Int26_6(svgp.MiterLimit*64), leadLineCap, lineCap,
-			lineGap, svgp.LineJoin, svgp.Dash, svgp.DashOffset)
-		if isAnisotropic(total) {
+			lineGap, svgp.LineJoin, dash, dashOffset)
+		if anisotropic {
 			// A non-uniform transform turns the circular pen into an ellipse.
 			// Stroke the untransformed path in local space so the pen stays
 			// circular there, then warp the stroke outline into device space.
