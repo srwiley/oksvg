@@ -189,6 +189,10 @@ func TestColorEdgeCases(t *testing.T) {
 		{"hsl(480, 100%, 50%)", color.NRGBA{0, 255, 0, 255}},  // the same hue as 120
 		{"rgb(-10, 300, 0)", color.NRGBA{0, 255, 0, 255}},
 		{"rgb(150%, 0%, 0% )", color.NRGBA{255, 0, 0, 255}},
+		{"hsl(0, 200%, 50%)", color.NRGBA{255, 0, 0, 255}},      // saturation clamps to 100%
+		{"hsl(0, -50%, 50%)", color.NRGBA{128, 128, 128, 255}},  // saturation clamps to 0%
+		{"hsl(0, 100%, 150%)", color.NRGBA{255, 255, 255, 255}}, // lightness clamps to 100%
+		{"hsl(0, 100%, -50%)", color.NRGBA{0, 0, 0, 255}},       // lightness clamps to 0%
 	} {
 		c, err := ParseSVGColor(tc.in)
 		if err != nil {
