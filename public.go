@@ -217,13 +217,15 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 			if err != nil {
 				return color.NRGBA{}, true, fmt.Errorf("invalid saturation in hsl: '%s' (%s)", vals[1], err)
 			}
-			S = S / 100
+			// CSS Color 4 clamps saturation and lightness to [0%, 100%],
+			// as the rgb() components above are clamped to their range.
+			S = max(0, min(100, S)) / 100
 
 			L, err := parseColorFloat(strings.TrimSuffix(strings.TrimSpace(vals[2]), "%"))
 			if err != nil {
 				return color.NRGBA{}, true, fmt.Errorf("invalid lightness in hsl: '%s' (%s)", vals[2], err)
 			}
-			L = L / 100
+			L = max(0, min(100, L)) / 100
 
 			C := (1 - math.Abs((2*L)-1)) * S
 			X := C * (1 - math.Abs(math.Mod((float64(H)/60), 2)-1))
@@ -243,6 +245,9 @@ func ParseSVGColor(colorStr string) (color.Color, error) {
 				r := math.Round((v + m) * 255)
 				if r > 255 {
 					r = 255
+				}
+				if r < 0 {
+					r = 0
 				}
 				return uint8(r)
 			}
