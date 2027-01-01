@@ -236,13 +236,14 @@ func resolveOpacity(v string) (float64, error) {
 	return resolveLength(v, 1)
 }
 
-// resolveDiagonalLength resolves one length against the normalized viewport
-// diagonal, sqrt(w^2+h^2)/sqrt(2), the reference a percentage length that
-// belongs to neither axis takes, as stroke-width is. It equals the side on a
-// square viewport, so only a non-square viewport tells it apart from the
-// width or the height.
+// normalizedDiagonal is the reference for percentage lengths that belong
+// to neither axis, such as stroke-width and dash lengths.
+func normalizedDiagonal(w, h float64) float64 {
+	return math.Hypot(w, h) / math.Sqrt2
+}
+
 func resolveDiagonalLength(v string, w, h float64) (float64, error) {
-	return resolveLength(v, math.Hypot(w, h)/math.Sqrt2)
+	return resolveLength(v, normalizedDiagonal(w, h))
 }
 
 // resolveLengthList parses a list of lengths, resolving every entry against
@@ -265,7 +266,7 @@ func resolveLengthList(s string, ref float64) ([]float64, error) {
 // reference resolveDiagonalLength takes, unlike resolvePercentList whose
 // entries alternate between two references.
 func resolveDiagonalList(s string, w, h float64) ([]float64, error) {
-	return resolveLengthList(s, math.Hypot(w, h)/math.Sqrt2)
+	return resolveLengthList(s, normalizedDiagonal(w, h))
 }
 
 // parseRootLength parses a root width/height attribute. A percentage has no
