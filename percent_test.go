@@ -362,6 +362,23 @@ func TestPercentStrokeWidthGeometry(t *testing.T) {
 	}
 }
 
+func TestPercentStrokeWidthInheritance(t *testing.T) {
+	// The normalized diagonals of 140x20 and 70x10 are 100 and 50.
+	const line = `<path d="M0 5H70" stroke="black"/>`
+	for _, tc := range []struct{ name, doc, width string }{
+		{"root", `<svg viewBox="0 0 140 20" stroke-width="%s">` + line + `</svg>`, "14"},
+		{"nested", `<svg viewBox="0 0 140 20"><svg width="70" height="10" style="stroke-width:%s">` + line + `</svg></svg>`, "7"},
+		{"inherited", `<svg viewBox="0 0 140 20"><g stroke-width="%s"><svg viewBox="0 0 70 10">` + line + `</svg></g></svg>`, "7"},
+		{"overridden", `<svg viewBox="0 0 140 20" stroke-width="%s"><g stroke-width="3">` + line + `</g></svg>`, "3"},
+	} {
+		got := drawSVG(t, fmt.Sprintf(tc.doc, "14%"))
+		want := drawSVG(t, fmt.Sprintf(tc.doc, tc.width))
+		if !sameImage(got, want) {
+			t.Errorf("%s: inherited 14%% stroke differs from %s", tc.name, tc.width)
+		}
+	}
+}
+
 func TestPercentStrokeDashGeometry(t *testing.T) {
 	// A dash length takes the viewport diagonal, sqrt(w^2+h^2)/sqrt(2), as
 	// stroke-width does. On a 200x100 viewport that is 158.114, so 10% is

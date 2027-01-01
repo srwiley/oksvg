@@ -31,6 +31,9 @@ type (
 		// function sets it.
 		savedViewBox    struct{ X, Y, W, H float64 }
 		hasSavedViewBox bool
+		// A percentage stroke-width is inherited as a percentage, so each
+		// viewport resolves it against its own normalized diagonal.
+		strokeWidthFraction float64
 		// pathStart is the length of SvgIcon.SVGPaths when the element
 		// started, and group is the group built for it when its opacity is
 		// less than one.
@@ -194,6 +197,10 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	}
 	if state.style.lineCurrentColor {
 		state.style.linerColor = state.style.currentColor
+	}
+	if state.strokeWidthFraction != 0 {
+		vb := c.icon.ViewBox
+		state.style.LineWidth = state.strokeWidthFraction * normalizedDiagonal(vb.W, vb.H)
 	}
 	if state.opacity < 1 {
 		state.group = &svgGroup{start: state.pathStart, opacity: state.opacity}
@@ -416,11 +423,14 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 		}
 		curStyle.MiterLimit = mLimit
 	case "stroke-width":
-		// A percentage is a fraction of the viewport diagonal, not of either
-		// of its sides.
-		width, err := resolveDiagonalLength(v, c.icon.ViewBox.W, c.icon.ViewBox.H)
+		num, percent := cutPercent(v)
+		width, err := parseFloat(num, 64)
 		if err != nil {
 			return err
+		}
+		st.strokeWidthFraction = 0
+		if percent {
+			st.strokeWidthFraction = width / 100
 		}
 		curStyle.LineWidth = width
 	case "stroke-dashoffset":
