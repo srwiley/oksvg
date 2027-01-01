@@ -403,10 +403,10 @@ func splitOnCommaOrSpace(s string) []string {
 		})
 }
 
-func parseClasses(data string) (map[string]styleAttribute, error) {
-	res := map[string]styleAttribute{}
+func parseClasses(data string) (map[string]map[string]classValue, error) {
+	res := map[string]map[string]classValue{}
 	arr := strings.Split(data, "}")
-	for _, v := range arr {
+	for i, v := range arr {
 		v = strings.TrimSpace(v)
 		if v == "" {
 			continue
@@ -429,9 +429,9 @@ func parseClasses(data string) (map[string]styleAttribute, error) {
 			}
 			for attrKey, attrVal := range attrMap {
 				if res[class] == nil {
-					res[class] = make(styleAttribute, len(attrMap))
+					res[class] = make(map[string]classValue, len(attrMap))
 				}
-				res[class][attrKey] = attrVal
+				res[class][attrKey] = classValue{attrVal, i}
 			}
 		}
 	}

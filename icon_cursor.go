@@ -149,12 +149,12 @@ func (c *IconCursor) ReadGradAttr(attr xml.Attr) (err error) {
 // for fill. Note that this parses both the contents of a style attribute plus
 // direct fill and opacity attributes.
 func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
-	var pairs []string
+	var pairs, stylePairs []string
 	className := ""
 	for _, attr := range attrs {
 		switch strings.ToLower(attr.Name.Local) {
 		case "style":
-			pairs = append(pairs, strings.Split(attr.Value, ";")...)
+			stylePairs = append(stylePairs, strings.Split(attr.Value, ";")...)
 		case "class":
 			className = attr.Value
 		default:
@@ -174,19 +174,15 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 	state.opacity = 1
 	state.group = nil
 	state.pathStart = len(c.icon.SVGPaths)
-	for _, pair := range pairs {
-		kv := strings.Split(pair, ":")
-		if len(kv) >= 2 {
-			k := strings.ToLower(kv[0])
-			k = strings.TrimSpace(k)
-			v := strings.TrimSpace(kv[1])
-			err := c.readStyleAttr(&state, k, v)
-			if err != nil {
-				return err
-			}
-		}
+	// In CSS the style attribute wins over a class, and a class wins over a
+	// presentation attribute, so they are read in the opposite order.
+	if err := c.readStylePairs(&state, pairs); err != nil {
+		return err
 	}
 	c.adaptClasses(&state, className)
+	if err := c.readStylePairs(&state, stylePairs); err != nil {
+		return err
+	}
 	// currentColor is inherited as a keyword, so it takes the color property of
 	// this element, wherever among its attributes that was set.
 	if state.style.fillCurrentColor {
@@ -200,6 +196,23 @@ func (c *IconCursor) PushState(name string, attrs []xml.Attr) error {
 		c.groups = append(c.groups, state.group)
 	}
 	c.states = append(c.states, state) // Push style onto stack
+	return nil
+}
+
+// readStylePairs reads a list of "name:value" properties into st.
+func (c *IconCursor) readStylePairs(st *state, pairs []string) error {
+	for _, pair := range pairs {
+		kv := strings.Split(pair, ":")
+		if len(kv) >= 2 {
+			k := strings.ToLower(kv[0])
+			k = strings.TrimSpace(k)
+			v := strings.TrimSpace(kv[1])
+			err := c.readStyleAttr(st, k, v)
+			if err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -454,10 +467,10 @@ func (c *IconCursor) readStyleAttr(st *state, k, v string) error {
 			return err
 		}
 		if k != "stroke-opacity" {
-			curStyle.FillOpacity *= op
+			curStyle.FillOpacity = op
 		}
 		if k != "fill-opacity" {
-			curStyle.LineOpacity *= op
+			curStyle.LineOpacity = op
 		}
 	case "vector-effect":
 		curStyle.nonScalingStroke = v == "non-scaling-stroke"
@@ -573,12 +586,23 @@ func (c *IconCursor) readStartElement(se xml.StartElement) (err error) {
 	return
 }
 
-func (c *IconCursor) adaptClasses(st *state, className string) {
-	if className == "" || len(c.icon.classes) == 0 {
+// adaptClasses applies the rules of every class in the space separated list
+// classNames. Where two classes set the same property, the rule that comes later
+// in the style sheet wins, whatever the order of the names in the list.
+func (c *IconCursor) adaptClasses(st *state, classNames string) {
+	if classNames == "" || len(c.icon.classes) == 0 {
 		return
 	}
-	for k, v := range c.icon.classes[className] {
-		c.readStyleAttr(st, k, v)
+	merged := map[string]classValue{}
+	for _, name := range strings.Fields(classNames) {
+		for k, v := range c.icon.classes[name] {
+			if prev, ok := merged[k]; !ok || v.rule > prev.rule {
+				merged[k] = v
+			}
+		}
+	}
+	for k, v := range merged {
+		c.readStyleAttr(st, k, v.value)
 	}
 }
 
